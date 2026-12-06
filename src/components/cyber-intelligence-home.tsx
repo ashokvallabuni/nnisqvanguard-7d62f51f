@@ -241,7 +241,7 @@ export function CyberIntelligenceHome() {
               </div>
               <h3 className="font-display font-bold text-xl text-[#050B14] dark:text-white mb-2">IVVAB LABS</h3>
               <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed mb-6">
-                Interactive in-browser cyber range terminal. Practice real Linux investigation, NIDS traffic analysis, and exploit forensics safely.
+                Interactive in-browser IVVAB LABS terminal. Practice real Linux investigation, NIDS traffic analysis, and exploit forensics safely.
               </p>
             </div>
             <Link

@@ -38,7 +38,7 @@ export const sendWelcomeEmail = createServerFn({ method: "POST" })
       "Welcome to NISQ Vanguard",
       `<div style="font-family: sans-serif; color: #050b14; max-width: 600px; margin: 0 auto; background-color: #f8fafc; padding: 2rem; border-radius: 8px; border: 1px solid #16283a;">
         <h1 style="color: #0a7cff; margin-top: 0;">Welcome to NISQ Vanguard, ${data.name}!</h1>
-        <p style="color: #64748b; font-size: 16px; line-height: 1.5;">We are thrilled to have you onboard. Discover our cyber range, track your skills, and engage with the community.</p>
+        <p style="color: #64748b; font-size: 16px; line-height: 1.5;">We are thrilled to have you onboard. Discover IVVAB LABS, track your skills, and engage with the community.</p>
         <a href="https://nisqvanguard.in/login" style="display: inline-block; background-color: #0a7cff; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-top: 1.5rem;">Login Now</a>
       </div>`
     );

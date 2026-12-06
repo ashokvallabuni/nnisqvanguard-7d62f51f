@@ -127,7 +127,7 @@ function VerifyCertificatePage() {
  This credential certifies that
  </div>
  <h2 className="font-display font-bold text-2xl sm:text-3xl text-foreground">
- {certData.recipientName}
+ {certData.maskedRecipientName}
  </h2>
  <div className="text-xs font-mono text-muted-foreground">
  has successfully fulfilled all curriculum, real telemetry exercises, and practical

@@ -376,33 +376,207 @@ export type Database = {
  };
  Relationships: [];
  };
- certificates: {
+ blockchain_anchors: {
  Row: {
- certificate_number: string;
- course_id: string | null;
- course_title: string;
  id: string;
- issued_at: string;
- recipient_name: string;
- user_id: string;
+ certificate_id: string;
+ certificate_hash: string;
+ network: string;
+ contract_address: string | null;
+ tx_hash: string | null;
+ block_number: number | null;
+ status: string;
+ attempts: number;
+ last_error: string | null;
+ anchored_at: string | null;
+ created_at: string;
+ updated_at: string;
  };
  Insert: {
- certificate_number: string;
- course_id?: string | null;
- course_title: string;
  id?: string;
- issued_at?: string;
- recipient_name: string;
- user_id: string;
+ certificate_id: string;
+ certificate_hash: string;
+ network?: string;
+ contract_address?: string | null;
+ tx_hash?: string | null;
+ block_number?: number | null;
+ status?: string;
+ attempts?: number;
+ last_error?: string | null;
+ anchored_at?: string | null;
+ created_at?: string;
+ updated_at?: string;
  };
  Update: {
- certificate_number?: string;
+ id?: string;
+ certificate_id?: string;
+ certificate_hash?: string;
+ network?: string;
+ contract_address?: string | null;
+ tx_hash?: string | null;
+ block_number?: number | null;
+ status?: string;
+ attempts?: number;
+ last_error?: string | null;
+ anchored_at?: string | null;
+ created_at?: string;
+ updated_at?: string;
+ };
+ Relationships: [];
+ };
+ certificate_audit_logs: {
+ Row: {
+ id: string;
+ certificate_id: string | null;
+ user_id: string | null;
+ actor_id: string | null;
+ event_type: string;
+ details: Json | null;
+ created_at: string;
+ };
+ Insert: {
+ id?: string;
+ certificate_id?: string | null;
+ user_id?: string | null;
+ actor_id?: string | null;
+ event_type: string;
+ details?: Json | null;
+ created_at?: string;
+ };
+ Update: {
+ id?: string;
+ certificate_id?: string | null;
+ user_id?: string | null;
+ actor_id?: string | null;
+ event_type?: string;
+ details?: Json | null;
+ created_at?: string;
+ };
+ Relationships: [];
+ };
+ certificate_email_jobs: {
+ Row: {
+ id: string;
+ certificate_id: string;
+ user_id: string;
+ recipient_email: string;
+ recipient_name: string | null;
+ course_title: string | null;
+ delivery_status: string;
+ attempts: number;
+ max_attempts: number;
+ last_error: string | null;
+ provider_message_id: string | null;
+ next_retry_at: string | null;
+ sent_at: string | null;
+ created_at: string;
+ updated_at: string;
+ };
+ Insert: {
+ id?: string;
+ certificate_id: string;
+ user_id: string;
+ recipient_email: string;
+ recipient_name?: string | null;
+ course_title?: string | null;
+ delivery_status?: string;
+ attempts?: number;
+ max_attempts?: number;
+ last_error?: string | null;
+ provider_message_id?: string | null;
+ next_retry_at?: string | null;
+ sent_at?: string | null;
+ created_at?: string;
+ updated_at?: string;
+ };
+ Update: {
+ id?: string;
+ certificate_id?: string;
+ user_id?: string;
+ recipient_email?: string;
+ recipient_name?: string | null;
+ course_title?: string | null;
+ delivery_status?: string;
+ attempts?: number;
+ max_attempts?: number;
+ last_error?: string | null;
+ provider_message_id?: string | null;
+ next_retry_at?: string | null;
+ sent_at?: string | null;
+ created_at?: string;
+ updated_at?: string;
+ };
+ Relationships: [];
+ };
+ certificates: {
+ Row: {
+ blockchain_network: string | null;
+ blockchain_status: string | null;
+ blockchain_tx_hash: string | null;
+ certificate_number: string;
+ completed_at: string | null;
+ course_id: string | null;
+ course_title: string;
+ final_score: number | null;
+ id: string;
+ issued_at: string;
+ metadata: Json | null;
+ pdf_path: string | null;
+ pdf_sha256: string | null;
+ recipient_name: string;
+ revoked: boolean | null;
+ revoked_at: string | null;
+ revoked_reason: string | null;
+ status: string | null;
+ user_id: string;
+ verification_hash: string | null;
+ verification_url: string | null;
+ };
+ Insert: {
+ blockchain_network?: string | null;
+ blockchain_status?: string | null;
+ blockchain_tx_hash?: string | null;
+ certificate_number: string;
+ completed_at?: string | null;
  course_id?: string | null;
- course_title?: string;
+ course_title: string;
+ final_score?: number | null;
  id?: string;
  issued_at?: string;
+ metadata?: Json | null;
+ pdf_path?: string | null;
+ pdf_sha256?: string | null;
+ recipient_name: string;
+ revoked?: boolean | null;
+ revoked_at?: string | null;
+ revoked_reason?: string | null;
+ status?: string | null;
+ user_id: string;
+ verification_hash?: string | null;
+ verification_url?: string | null;
+ };
+ Update: {
+ blockchain_network?: string | null;
+ blockchain_status?: string | null;
+ blockchain_tx_hash?: string | null;
+ certificate_number?: string;
+ completed_at?: string | null;
+ course_id?: string | null;
+ course_title?: string;
+ final_score?: number | null;
+ id?: string;
+ issued_at?: string;
+ metadata?: Json | null;
+ pdf_path?: string | null;
+ pdf_sha256?: string | null;
  recipient_name?: string;
+ revoked?: boolean | null;
+ revoked_at?: string | null;
+ revoked_reason?: string | null;
+ status?: string | null;
  user_id?: string;
+ verification_hash?: string | null;
+ verification_url?: string | null;
  };
  Relationships: [
  {
@@ -513,12 +687,40 @@ export type Database = {
  };
  Relationships: [];
  };
+ course_completions: {
+ Row: {
+ completed_at: string;
+ course_id: string;
+ created_at: string | null;
+ id: string;
+ score: number | null;
+ user_id: string;
+ };
+ Insert: {
+ completed_at?: string;
+ course_id: string;
+ created_at?: string | null;
+ id?: string;
+ score?: number | null;
+ user_id: string;
+ };
+ Update: {
+ completed_at?: string;
+ course_id?: string;
+ created_at?: string | null;
+ id?: string;
+ score?: number | null;
+ user_id?: string;
+ };
+ Relationships: [];
+ };
  courses: {
  Row: {
  cover_url: string | null;
  created_at: string;
  description: string | null;
  id: string;
+ is_test: boolean | null;
  level: string;
  slug: string;
  sort_order: number;
@@ -532,6 +734,7 @@ export type Database = {
  created_at?: string;
  description?: string | null;
  id?: string;
+ is_test?: boolean | null;
  level?: string;
  slug: string;
  sort_order?: number;
@@ -545,6 +748,7 @@ export type Database = {
  created_at?: string;
  description?: string | null;
  id?: string;
+ is_test?: boolean | null;
  level?: string;
  slug?: string;
  sort_order?: number;

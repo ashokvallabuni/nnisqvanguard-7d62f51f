@@ -91,7 +91,7 @@ async function doEvaluateAndIssueCertificateInternal({
   // 2. Fetch Course & canonical requirements
   const { data: course } = await supabaseAdmin
     .from("courses")
-    .select("id, title, slug, level, tier")
+    .select("id, title, slug, level, tier, is_test")
     .eq("slug", courseSlug)
     .maybeSingle();
 
@@ -143,11 +143,14 @@ async function doEvaluateAndIssueCertificateInternal({
   // 5. Verify required quizzes & compute average score (exempt for test courses)
   const isTestCourse = Boolean(course.is_test || course.slug?.startsWith("zz-") || courseSlug.startsWith("zz-"));
   let finalScore = 100;
+  let quizzesCount = 0;
   if (!isTestCourse) {
     const { data: quizzes } = await supabaseAdmin
       .from("quizzes")
       .select("id, module_id")
       .in("module_id", moduleIds);
+
+    quizzesCount = quizzes?.length || 0;
 
     if (quizzes && quizzes.length > 0) {
       const quizIds = quizzes.map((q) => q.id);
@@ -295,7 +298,7 @@ async function doEvaluateAndIssueCertificateInternal({
       requirements_snapshot: {
         courseSlug: course.slug,
         modulesCount: modules.length,
-        quizzesCount: quizzes?.length || 0,
+        quizzesCount,
         verifiedAt: new Date().toISOString(),
       },
     },
@@ -505,7 +508,7 @@ export const getCourseCertificateStatus = createServerFn({ method: "POST" })
     // 1. Fetch course
     const { data: course } = await supabaseAdmin
       .from("courses")
-      .select("id, slug, title")
+      .select("id, slug, title, is_test")
       .eq("slug", data.courseSlug)
       .maybeSingle();
 
@@ -574,7 +577,7 @@ export const getCourseCertificateStatus = createServerFn({ method: "POST" })
     const isModulesComplete = completedModules >= totalModules;
 
     // Quizzes check (exempt for test courses)
-    const isTestCourse = Boolean(course.is_test || course.slug?.startsWith("zz-") || courseSlug.startsWith("zz-"));
+    const isTestCourse = Boolean(course.is_test || course.slug?.startsWith("zz-") || data.courseSlug.startsWith("zz-"));
     let totalQuizzes = 0;
     let isQuizzesComplete = true;
     let passedQuizzesCount = 0;
@@ -587,7 +590,7 @@ export const getCourseCertificateStatus = createServerFn({ method: "POST" })
 
       totalQuizzes = quizzes?.length || 0;
 
-      if (totalQuizzes > 0) {
+      if (quizzes && totalQuizzes > 0) {
         const quizIds = quizzes.map((q) => q.id);
         const { data: attempts } = await supabaseAdmin
           .from("quiz_attempts")

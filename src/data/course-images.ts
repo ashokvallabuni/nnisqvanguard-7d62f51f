@@ -1138,7 +1138,7 @@ export const COURSE_IMAGE_MANIFEST: Record<string, CourseImageEntry> = {
     imagePath: "/images/courses/capstone-full-cyber-range-assault-defense.svg",
     topic: "Full Enterprise Defense, Red vs Blue Team, Flag Captures, Debrief",
     category: "Emerging Tech",
-    altText: "Capstone Project — Full IVVAB LABS Assault & Defense course banner featuring Dynamic live cyber range battle arena showing real-time red team assault vectors clashing against blue team SOC defenses",
+    altText: "Capstone Project — Full IVVAB LABS Assault & Defense course banner featuring Dynamic live IVVAB LABS battle arena showing real-time red team assault vectors clashing against blue team SOC defenses",
     source: "NISQ Vanguard Academy Design System",
     license: "Proprietary / Educational Use Only",
   },

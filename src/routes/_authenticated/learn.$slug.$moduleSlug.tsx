@@ -370,7 +370,7 @@ function ModuleLearningPage() {
  },
  enabled: !!course,
  });
-  const isTestCourse = Boolean(course?.is_test || course?.slug?.startsWith("zz-") || slug.startsWith("zz-"));
+  const isTestCourse = Boolean((course as any)?.is_test || course?.slug?.startsWith("zz-") || slug.startsWith("zz-"));
 
   // 4. Fetch Quizzes for this module (completely omitted for test courses)
   const { data: quizzes } = useQuery({

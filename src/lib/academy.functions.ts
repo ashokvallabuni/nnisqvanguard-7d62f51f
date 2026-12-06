@@ -38,6 +38,7 @@ export const completeModule = createServerFn({ method: "POST" })
  // ── 1. Resolve course ID ────────────────────────────────────────────────
  let courseId = "";
  let courseTitle = "";
+ let dbCourseIsTest = false;
 
  try {
  const { data: dbCourse } = await supabase
@@ -49,6 +50,7 @@ export const completeModule = createServerFn({ method: "POST" })
  if (dbCourse) {
  courseId = dbCourse.id;
  courseTitle = dbCourse.title;
+ dbCourseIsTest = Boolean((dbCourse as any).is_test);
  }
  } catch (err: any) {
  const msg: string = err?.message ?? "";
@@ -132,7 +134,7 @@ export const completeModule = createServerFn({ method: "POST" })
  };
  }
   // ── 2b. Check module quiz requirements (exempt for test courses) ─────────
-  const isTestCourse = Boolean(dbCourse?.is_test || data.courseSlug.startsWith("zz-"));
+  const isTestCourse = Boolean(dbCourseIsTest || data.courseSlug.startsWith("zz-"));
 
   if (!isTestCourse) {
     const { data: dbQuizzes } = await supabase

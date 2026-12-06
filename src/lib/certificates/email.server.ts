@@ -142,7 +142,7 @@ export async function sendCertificateEmail(data: {
     const { data: resData, error: resError } = await resend.emails.send({
       from: fromAddress,
       to: [data.recipientEmail],
-      reply_to: "ashokvallabuni@nisqvanguard.in",
+      replyTo: "ashokvallabuni@nisqvanguard.in",
       subject,
       html,
       text,

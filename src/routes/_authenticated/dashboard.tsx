@@ -428,7 +428,11 @@ function StudentDashboard() {
                 </div>
 
                 <Link
-                  to={`/learn/${activeCourseData.course.slug}/${activeCourseData.nextModule.slug}`}
+                  to="/learn/$slug/$moduleSlug"
+                  params={{
+                    slug: activeCourseData.course.slug,
+                    moduleSlug: activeCourseData.nextModule.slug,
+                  }}
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-display font-bold text-sm tracking-wide hover:bg-primary/90 transition-all shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer select-none"
                 >
                   <span>{activeCourseData.isAllComplete ? "Review Course" : "Continue Learning"}</span>

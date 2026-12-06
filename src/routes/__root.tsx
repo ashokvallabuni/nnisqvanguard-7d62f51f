@@ -73,7 +73,7 @@ function NotFoundComponent() {
  to="/cyber-range/labs"
  className="w-full inline-flex items-center justify-center rounded-md border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground hover:bg-muted transition-colors font-mono tracking-wide"
  >
- OPEN CYBER LABS
+ OPEN IVVAB LABS
  </Link>
  </div>
  </div>
@@ -143,7 +143,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  {
  property: "og:description",
  content:
- "Real-data cybersecurity learning platform, containerized IVVAB LABSs, and defense intelligence.",
+ "Real-data cybersecurity learning platform, containerized IVVAB LABS, and defense intelligence.",
  },
  { property: "og:type", content: "website" },
  { property: "og:site_name", content: "NISQ Vanguard" },
@@ -157,7 +157,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  {
  name: "twitter:description",
  content:
- "Master defensive operations, network forensics, and threat hunting with real data and live IVVAB LABSs.",
+ "Master defensive operations, network forensics, and threat hunting with real data and live IVVAB LABS.",
  },
  { name: "twitter:image", content: "/assets/nisq-logo.png" },
  { name: "mobile-web-app-capable", content: "yes" },
