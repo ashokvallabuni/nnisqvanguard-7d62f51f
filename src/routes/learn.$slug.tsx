@@ -67,7 +67,7 @@ function CourseDetailPage() {
  const { user, isAdmin } = useAuth();
 
  const { data: course, isLoading: courseLoading } = useQuery({
- queryKey: ["course-detail", slug],
+ queryKey: ["course-detail", slug, user?.id ?? null, isAdmin],
  queryFn: async () => {
  // 1. Check centralized course accessibility predicate (server-side friendly)
  const accessResult = await isCourseAccessible(slug, {

@@ -30,25 +30,74 @@ if (!supabaseUrl || !supabaseAnonKey) {
  * which prevents the first REST call after a refresh from racing with the
  * middleware's JWT validation.
  */
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSafely(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = supabase.auth
+      .refreshSession()
+      .then(({ data, error }) => {
+        if (error || !data.session?.access_token) return null;
+        return data.session.access_token;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
- auth: {
- storage: brokeredPreviewStorage(),
- persistSession: true,
- autoRefreshToken: true,
- detectSessionInUrl: true,
- },
- global: {
- fetch: async (input, init) => {
- const headers = new Headers(init?.headers);
- const doFetch = () => fetch(input, { ...init, headers });
- let res = await doFetch();
- if (res.status === 401) {
- const { error } = await supabase.auth.refreshSession();
- if (!error) res = await doFetch();
- }
- return res;
- },
- },
+  auth: {
+    storage: brokeredPreviewStorage(),
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+  global: {
+    fetch: async (input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+
+      const baseHeaders = new Headers(
+        typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+      );
+      if (init?.headers) {
+        new Headers(init.headers).forEach((value, key) => baseHeaders.set(key, value));
+      }
+
+      const doFetch = (headers: Headers) => fetch(input, { ...init, headers });
+      let res = await doFetch(baseHeaders);
+
+      // Never intercept /auth/v1/ requests to avoid infinite refresh recursion
+      if (res.status === 401 && !url.includes("/auth/v1/")) {
+        const newToken = await refreshAccessTokenSafely();
+        if (newToken) {
+          const retryHeaders = new Headers(baseHeaders);
+          retryHeaders.set("Authorization", `Bearer ${newToken}`);
+          res = await doFetch(retryHeaders);
+        } else {
+          // Stale/expired session: clear local auth and retry public GET reads as anon
+          const method = (
+            init?.method ??
+            (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET")
+          ).toUpperCase();
+          if (method === "GET" && url.includes("/rest/v1/")) {
+            await supabase.auth.signOut({ scope: "local" }).catch(() => null);
+            const anonHeaders = new Headers(baseHeaders);
+            anonHeaders.set("Authorization", `Bearer ${supabaseAnonKey}`);
+            res = await doFetch(anonHeaders);
+          }
+        }
+      }
+      return res;
+    },
+  },
 });
 
 /**

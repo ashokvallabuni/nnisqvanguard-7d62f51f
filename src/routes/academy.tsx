@@ -46,24 +46,20 @@ function AcademyPage() {
   const [selectedLevel, setSelectedLevel] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
+  const showAllCourses = isAdmin && adminView !== "LEARNER";
+
   const {
     data: courses,
     isLoading: coursesLoading,
     isError: coursesError,
-    error: courseError,
   } = useQuery({
     queryKey: ["academy-courses", isAdmin, adminView],
     queryFn: async () => {
-      let query = supabase
+      const { data, error } = await supabase
         .from("courses")
-        .select("id,slug,title,description,level,tier,sort_order,status")
+        .select("id,slug,title,description,level,tier,sort_order,status,is_test")
         .order("sort_order");
 
-      if (isAdmin && adminView === "LEARNER") {
-        query = query.eq("status", "PUBLISHED");
-      }
-
-      const { data, error } = await query;
       if (error) throw error;
       return data ?? [];
     },
@@ -75,7 +71,10 @@ function AcademyPage() {
       const { data, error } = await supabase
         .from("modules")
         .select("id,course_id,slug,title,difficulty,duration_minutes,tags");
-      if (error) throw error;
+      if (error) {
+        console.warn("[academy] modules query error:", error);
+        return [];
+      }
       return data ?? [];
     },
   });
@@ -99,7 +98,14 @@ function AcademyPage() {
       (userProgress ?? []).filter((p) => p.completed).map((p) => p.module_id),
     );
 
-    const dbCourses: CourseData[] = (courses ?? []).map((c) => {
+    const visibleDbRows = (courses ?? []).filter((c) => {
+      if (showAllCourses) return true;
+      // Hide test courses from student/public catalog
+      if (c.is_test || c.slug?.startsWith("zz-")) return false;
+      return true;
+    });
+
+    const dbCourses: CourseData[] = visibleDbRows.map((c) => {
       const courseModules = (modules ?? []).filter((m) => m.course_id === c.id);
       const completedCourseModules = courseModules.filter((m) => completedSet.has(m.id));
       const progressPercent = courseModules.length
@@ -108,6 +114,11 @@ function AcademyPage() {
 
       const durationSum = courseModules.reduce((acc, m) => acc + (m.duration_minutes || 20), 0);
       const allTags = Array.from(new Set(courseModules.flatMap((m) => m.tags || [])));
+
+      const statusNorm = (c.status || "").trim().toLowerCase();
+      const isPublished =
+        statusNorm === "published" || statusNorm === "public" || statusNorm === "live";
+      const isLocked = !showAllCourses && !isPublished;
 
       return {
         id: c.id,
@@ -120,9 +131,14 @@ function AcademyPage() {
         tags: allTags.length > 0 ? allTags : ["Security", "Defense", "Telemetry"],
         module_count: courseModules.length || 5,
         progress_percent: progressPercent,
+        isLocked,
+        comingSoon: isLocked && statusNorm !== "archived",
         imageUrl: getCourseImage(c.slug),
       };
     });
+
+    // Put unlocked/published courses first, then locked/coming-soon courses
+    dbCourses.sort((a, b) => Number(!!a.isLocked) - Number(!!b.isLocked));
 
     const existingSlugs = new Set(dbCourses.map((c) => c.slug));
     const lockedCourses = getLockedComingSoonCoursesStatic().filter(
@@ -130,7 +146,7 @@ function AcademyPage() {
     );
 
     return [...dbCourses, ...lockedCourses];
-  }, [courses, modules, userProgress]);
+  }, [courses, modules, userProgress, showAllCourses]);
 
   // Filter courses
   const filteredCourses = useMemo(() => {

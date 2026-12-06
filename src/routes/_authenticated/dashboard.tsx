@@ -641,7 +641,6 @@ function StudentDashboard() {
                 </div>
               </div>
             </div>
-          </div>
         </section>
 
  {/* SECTION: QUICK TOOLS */}
