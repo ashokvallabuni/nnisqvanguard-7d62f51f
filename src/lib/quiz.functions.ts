@@ -3,7 +3,7 @@
  *
  * Security contract:
  * - Browser submits ONLY: quizId, selectedOption (number)
- * - Server fetches correct_option from quizzes table server-side
+ * - Server fetches answer keys server-side
  * - is_correct and score are calculated server-side; never trusted from client
  * - correct_option is never returned to the browser
  *
@@ -28,9 +28,10 @@ export const submitQuizAnswer = createServerFn({ method: "POST" })
  .handler(async ({ data, context }) => {
  const { supabase, userId } = context;
 
- // ── 1. Fetch quiz with correct_option server-side (never trust the client)
+ // ── 1. Fetch legacy quiz answers server-side (never trust the client)
  let correctOption: number | null = null;
  let quizExplanation: string | null = null;
+ let academyQuizId: string | null = null;
 
  try {
  const { data: dbQuiz } = await supabase
@@ -68,6 +69,39 @@ export const submitQuizAnswer = createServerFn({ method: "POST" })
  attempt_number: 0,
  explanation: "Your session has expired. Please sign in again to continue.",
  };
+ }
+ }
+
+ if (correctOption === null) {
+ const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+ const { data: academyQuestion, error: academyQuestionError } = await supabaseAdmin
+ .from("academy_quiz_questions")
+ .select("id,quiz_id,correct_answer,explanation")
+ .eq("id", data.quizId)
+ .maybeSingle();
+ if (academyQuestionError) {
+ throw academyQuestionError;
+ }
+ if (academyQuestion) {
+ const { data: academyQuiz } = await supabase
+ .from("academy_quizzes")
+ .select("id,module_id,course_id")
+ .eq("id", academyQuestion.quiz_id)
+ .eq("module_id", data.moduleId)
+ .eq("course_id", data.courseId)
+ .maybeSingle();
+ if (!academyQuiz) {
+ return {
+ error: "QUIZ_INVALID",
+ is_correct: false,
+ score: 0,
+ attempt_number: 0,
+ explanation: "This quiz does not belong to the specified course module.",
+ };
+ }
+ correctOption = academyQuestion.correct_answer;
+ quizExplanation = academyQuestion.explanation;
+ academyQuizId = academyQuiz.id;
  }
  }
 
@@ -123,6 +157,16 @@ export const submitQuizAnswer = createServerFn({ method: "POST" })
 
  // ── 5. Persist quiz attempt (non-fatal if DB unavailable)
  try {
+ if (correctOption !== null) {
+ if (academyQuizId) {
+ await supabase.from("academy_quiz_attempts").insert({
+ user_id: userId,
+ quiz_id: academyQuizId,
+ score,
+ passed: isCorrect,
+ answers: { question_id: data.quizId, selected_option: data.selectedOption },
+ });
+ } else {
  await supabase.from("quiz_attempts").insert({
  user_id: userId,
  quiz_id: data.quizId,
@@ -131,7 +175,9 @@ export const submitQuizAnswer = createServerFn({ method: "POST" })
  score,
  attempt_number: attemptNumber,
  });
+ }
 
+ if (!academyQuizId) {
  await supabase.from("user_course_progress").upsert(
  {
  user_id: userId,
@@ -147,7 +193,6 @@ export const submitQuizAnswer = createServerFn({ method: "POST" })
  },
  { onConflict: "user_id,module_id,quiz_id,assignment_id,progress_type" },
  );
-
     // Track latest attempt & best score in module_progress
     const { data: existingModProgress } = await supabase
       .from("module_progress")
@@ -169,6 +214,8 @@ export const submitQuizAnswer = createServerFn({ method: "POST" })
       },
       { onConflict: "user_id,module_id" },
     );
+    }
+  }
  } catch (dbErr: any) {
  const msg: string = dbErr?.message ?? "";
  if (

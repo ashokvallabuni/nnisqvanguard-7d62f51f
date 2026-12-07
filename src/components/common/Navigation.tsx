@@ -305,21 +305,21 @@ export function TopNav() {
           <div className="min-[1100px]:hidden flex items-center gap-2 shrink-0">
             <button
               onClick={() => toggleIvvab()}
-              className="flex items-center gap-1 px-2.5 h-9 rounded-lg bg-[#081522] border border-[#00B8FF]/40 text-[#00B8FF] text-xs font-mono font-bold active:scale-95 transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1 px-2.5 h-10 rounded-xl bg-[#EAF4FF] dark:bg-[#081522] border border-[#0A7CFF]/30 dark:border-[#00B8FF]/40 text-[#0A7CFF] dark:text-[#00B8FF] text-xs font-mono font-bold active:scale-95 transition-all cursor-pointer shadow-xs"
               aria-label="Open IVVAB AI Assistant"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#00B8FF]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#0A7CFF] dark:text-[#00B8FF]" />
               <span className="hidden min-[380px]:inline">IVVAB</span>
             </button>
             <ThemeToggle />
             <button
-              className="h-10 w-10 flex items-center justify-center rounded-xl bg-[#081522] border border-[#16283A] text-white hover:border-[#00B8FF] active:scale-95 transition-all cursor-pointer"
+              className="h-10 w-10 flex items-center justify-center rounded-xl bg-[#EAF4FF] dark:bg-[#081522] border border-[#CFE4FF] dark:border-[#16283A] text-[#0A7CFF] dark:text-white hover:border-[#0A7CFF] dark:hover:border-[#00B8FF] active:scale-95 transition-all cursor-pointer"
               onClick={() => setOpen(!open)}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
               aria-controls="mobile-menu"
             >
-              {open ? <X className="w-5 h-5 text-[#00B8FF]" /> : <Menu className="w-5 h-5 text-white" />}
+              {open ? <X className="w-5 h-5 text-[#0A7CFF] dark:text-[#00B8FF]" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
@@ -336,19 +336,19 @@ export function TopNav() {
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="min-[1100px]:hidden fixed inset-x-0 top-[72px] z-[90] bg-white/98 dark:bg-[#050B14]/98 backdrop-blur-2xl border-b border-[#E2E8F0] dark:border-[#16283A] shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.8)] max-h-[calc(100svh-72px)] overflow-y-auto"
           >
-            <div className="max-w-md mx-auto py-6 px-4 flex flex-col space-y-1">
+            <div className="max-w-md mx-auto pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] px-4 flex flex-col space-y-1">
               {/* Branded Drawer Top */}
-              <div className="flex items-center gap-3 pb-4 mb-3 border-b border-[#16283A]">
+              <div className="flex items-center gap-3 pb-4 mb-3 border-b border-[#E2E8F0] dark:border-[#16283A]">
                 <img
                   src={nisqLogoUrl}
                   alt="NISQ Vanguard"
-                  className="w-10 h-10 rounded-xl object-cover border border-[#00B8FF]/30"
+                  className="w-10 h-10 rounded-xl object-cover border border-[#0A7CFF]/30 dark:border-[#00B8FF]/30"
                 />
                 <div className="flex flex-col text-left">
                   <span className="font-display font-bold text-base text-[#050B14] dark:text-white leading-tight">
                     NISQ Vanguard
                   </span>
-                  <span className="font-mono text-[10px] text-[#00B8FF] tracking-wider uppercase font-semibold">
+                  <span className="font-mono text-[10px] text-[#0A7CFF] dark:text-[#00B8FF] tracking-wider uppercase font-semibold">
                     Defence Technologies
                   </span>
                 </div>
@@ -358,7 +358,7 @@ export function TopNav() {
                 <Link
                   to={"/admin" as any}
                   onClick={() => setOpen(false)}
-                  className="h-12 flex items-center px-3 rounded-xl font-mono text-sm font-semibold text-[#00B8FF] hover:bg-[#081522]"
+                  className="h-12 flex items-center px-3 rounded-xl font-mono text-sm font-semibold text-[#0A7CFF] dark:text-[#00B8FF] hover:bg-[#EAF4FF] dark:hover:bg-[#081522]"
                 >
                   Admin Console
                 </Link>
@@ -372,8 +372,8 @@ export function TopNav() {
                   aria-current={isActive(l.to) ? "page" : undefined}
                   className={`h-12 flex items-center px-3 rounded-xl font-mono text-sm font-medium transition-colors ${
                     isActive(l.to)
-                      ? "bg-[#0A7CFF]/15 text-[#00B8FF] font-semibold border-l-2 border-[#00B8FF]"
-                      : "text-[#cbd5e1] hover:bg-[#081522] hover:text-white"
+                      ? "bg-[#0A7CFF]/15 text-[#0A7CFF] dark:text-[#00B8FF] font-semibold border-l-2 border-[#0A7CFF] dark:border-[#00B8FF]"
+                      : "text-[#334155] hover:bg-[#EAF4FF] hover:text-[#0A7CFF] dark:text-[#cbd5e1] dark:hover:bg-[#081522] dark:hover:text-white"
                   }`}
                 >
                   {l.label}
@@ -385,13 +385,13 @@ export function TopNav() {
                   setOpen(false);
                   openIvvab();
                 }}
-                className="h-12 flex items-center gap-2.5 px-3 rounded-xl font-mono text-sm font-semibold text-[#00B8FF] hover:bg-[#081522] w-full text-left cursor-pointer"
+                className="h-12 flex items-center gap-2.5 px-3 rounded-xl font-mono text-sm font-semibold text-[#0A7CFF] dark:text-[#00B8FF] hover:bg-[#EAF4FF] dark:hover:bg-[#081522] w-full text-left cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-[#00B8FF]" />
+                <Sparkles className="w-4 h-4 text-[#0A7CFF] dark:text-[#00B8FF]" />
                 <span>IVVAB AI Threat Assistant</span>
               </button>
 
-              <div className="flex flex-col gap-3 pt-6 pb-4 border-t border-[#16283A] mt-4">
+              <div className="flex flex-col gap-3 pt-6 pb-4 border-t border-[#E2E8F0] dark:border-[#16283A] mt-4">
                 <InstallAppButton variant="drawer" />
 
                 {user ? (
@@ -399,27 +399,27 @@ export function TopNav() {
                     <Link
                       to={"/profile" as any}
                       onClick={() => setOpen(false)}
-                      className="flex items-center gap-3 p-3.5 border border-[#16283A] rounded-xl bg-[#081522]"
+                      className="flex items-center gap-3 p-3.5 border border-[#E2E8F0] dark:border-[#16283A] rounded-xl bg-[#F8FAFC] dark:bg-[#081522]"
                     >
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-[#0A7CFF]/20 border border-[#00B8FF]/40 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-[#0A7CFF]/20 border border-[#0A7CFF]/40 dark:border-[#00B8FF]/40 flex items-center justify-center">
                         {profile?.avatar_url ? (
                           <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
                         ) : (
-                          <UserIcon className="w-5 h-5 text-[#00B8FF]" />
+                          <UserIcon className="w-5 h-5 text-[#0A7CFF] dark:text-[#00B8FF]" />
                         )}
                       </div>
                       <div className="flex flex-col text-left leading-tight">
-                        <span className="text-sm text-white font-semibold">
+                        <span className="text-sm text-[#050B14] dark:text-white font-semibold">
                           {profile?.full_name || user?.email?.split("@")[0] || "User"}
                         </span>
-                        <span className="text-[10px] text-[#38BDF8] uppercase tracking-wider font-mono">
+                        <span className="text-[10px] text-[#0A7CFF] dark:text-[#38BDF8] uppercase tracking-wider font-mono">
                           {isOrg ? "Organization" : "Student"}
                         </span>
                       </div>
                     </Link>
                     <Button
                       variant="outline"
-                      className="w-full h-11 bg-[#081522] border-[#16283A] text-[#94A3B8] hover:text-white"
+                      className="w-full h-11 bg-[#F8FAFC] dark:bg-[#081522] border-[#E2E8F0] dark:border-[#16283A] text-[#334155] dark:text-[#94A3B8] hover:text-[#050B14] dark:hover:text-white"
                       onClick={() => signOut()}
                     >
                       <LogOut className="w-4 h-4 mr-2" /> Sign Out
@@ -427,7 +427,7 @@ export function TopNav() {
                   </>
                 ) : (
                   <div className="grid grid-cols-2 gap-3">
-                    <Button variant="outline" className="h-11 bg-[#081522] border-[#16283A] text-white" asChild>
+                    <Button variant="outline" className="h-11 bg-[#F8FAFC] dark:bg-[#081522] border-[#E2E8F0] dark:border-[#16283A] text-[#050B14] dark:text-white" asChild>
                       <Link to="/login" onClick={() => setOpen(false)}>Sign In</Link>
                     </Button>
                     <PremiumButton variant="primary" to="/signup" onClick={() => setOpen(false)}>
@@ -497,7 +497,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#050B14]/95 backdrop-blur-2xl border-t border-[#E2E8F0] dark:border-[#16283A] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.6)] px-2 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.3rem)] transition-colors duration-200"
+      className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-white/95 dark:bg-[#050B14]/95 backdrop-blur-2xl border-t border-[#E2E8F0] dark:border-[#16283A] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.6)] px-2 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.35rem)] transition-colors duration-200"
     >
       <div className="grid grid-cols-5 h-14 max-w-md mx-auto items-center">
         {items.map((item) => {

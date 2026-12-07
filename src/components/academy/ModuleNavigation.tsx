@@ -31,7 +31,7 @@ export function ModuleNavigation({
  const progressPercent = Math.round((completedCount / (sortedModules.length || 1)) * 100);
 
  return (
- <div className="nv-card overflow-hidden sticky top-20 p-0">
+ <div className="nv-card overflow-hidden lg:sticky lg:top-20 p-0">
  <div className="p-4 border-b border-border bg-muted/30">
  <Link
  to="/learn/$slug"
@@ -102,7 +102,7 @@ export function ModuleNavigation({
  )}
  {m.has_lab && (
  <span className="inline-flex items-center gap-1 text-[0.6rem] font-mono text-primary">
- <Terminal className="w-3 h-3" /> Cyber Lab
+ <Terminal className="w-3 h-3" /> IVVAB LABS
  </span>
  )}
  </div>

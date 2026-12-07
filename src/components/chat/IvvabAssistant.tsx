@@ -600,7 +600,7 @@ export function IvvabAssistant() {
             }}
             exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-2 right-2 sm:left-auto sm:right-6 sm:w-[480px] z-50 bg-card/95 border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col backdrop-blur-xl overscroll-contain transition-[height] duration-150 ease-out"
+            className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-2 right-2 sm:left-auto sm:right-6 sm:w-[480px] z-[80] bg-card/95 border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col backdrop-blur-xl overscroll-contain transition-[height] duration-150 ease-out"
             style={{
               maxHeight: `calc(100dvh - 78px - 4.5rem - env(safe-area-inset-bottom, 0px))`,
             }}
