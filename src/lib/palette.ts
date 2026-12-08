@@ -4,26 +4,29 @@
  * this token file only.
  */
 export const PALETTE = {
-  blue: "#0A7CFF",
-  blueBright: "#00B8FF",
-  blueSoft: "#38BDF8",
-  blueTint: "#EAF4FF",
+  blue: "#1E3A5F",
+  blueHover: "#152C4A",
+  blueBright: "#2B5B84",
+  blueSoft: "#3B82F6",
+  blueTint: "#EFF6FF",
   white: "#FFFFFF",
   offwhite: "#F8FAFC",
   ink: "#0F172A",
-  text: "#334155",
-  muted: "#64748B",
+  text: "#475569",
+  muted: "#475569",
   ash: "#94A3B8",
   border: "#E2E8F0",
-  navy: "#050B14",
-  danger: "#DC2626",
+  navy: "#0F172A",
+  success: "#15803D",
+  warning: "#B45309",
+  danger: "#B91C1C",
 } as const;
 
-/** Blue-shades + ash only, for charts. */
+/** Enterprise Navy & Steel Blue shades for charts. */
 export const CHART_COLORS = [
   PALETTE.blue,
-  PALETTE.blueSoft,
   PALETTE.blueBright,
+  PALETTE.blueSoft,
   PALETTE.ash,
   PALETTE.text,
 ] as const;

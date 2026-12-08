@@ -190,8 +190,29 @@ function ModuleLearningPage() {
 
   // 1. Fetch Course
   const { data: course, isLoading: courseLoading } = useQuery({
-    queryKey: ["course-by-slug", slug],
+    queryKey: ["course-by-slug", slug, user?.id ?? null, isAdmin],
     queryFn: async () => {
+      if (
+        slug === "agentic-ai" &&
+        (user?.email ?? "").trim().toLowerCase() === "mslalith95@gmail.com"
+      ) {
+        toast.error("You do not have access to this course.");
+        navigate({ to: "/academy", replace: true });
+        throw notFound();
+      }
+
+      const { data: academyCourse } = await supabase
+        .from("academy_courses")
+        .select("id,slug,title,description,level")
+        .eq("slug", slug)
+        .eq("is_published", true)
+        .eq("is_available", true)
+        .maybeSingle();
+
+      if (academyCourse) {
+        return { ...academyCourse, tier: "free", isAcademy: true, is_test: false };
+      }
+
       // Security Check: Enforce course locking via centralized predicate for direct URL access
       const accessResult = await isCourseAccessible(slug, {
         user: { isAdmin, id: user?.id ?? null, role: null },
@@ -207,11 +228,11 @@ function ModuleLearningPage() {
 
       const { data } = await supabase
         .from("courses")
-        .select("id,slug,title,description,level,tier")
+        .select("id,slug,title,description,level,tier,is_test")
         .eq("slug", slug)
         .maybeSingle();
 
-      if (data) return data;
+      if (data) return { ...data, isAcademy: false };
 
       const { AVAILABLE_COURSES } = await import("@/data/courses-curriculum");
       const staticCourse = AVAILABLE_COURSES.find((c) => c.slug === slug);
@@ -223,6 +244,8 @@ function ModuleLearningPage() {
           description: staticCourse.description,
           level: staticCourse.level,
           tier: staticCourse.tier,
+          isAcademy: false,
+          is_test: false,
         };
       }
 
@@ -236,14 +259,35 @@ function ModuleLearningPage() {
         description: "Authoritative cybersecurity curriculum.",
         level: "Beginner",
         tier: "free",
+        isAcademy: false,
+        is_test: slug.startsWith("zz-"),
       };
     },
   });
 
   // 2. Fetch All Modules for Course
   const { data: allModules } = useQuery({
-    queryKey: ["course-all-modules", course?.id],
+    queryKey: ["course-all-modules", course?.id, Boolean((course as any)?.isAcademy)],
     queryFn: async () => {
+      if ((course as any)?.isAcademy) {
+        const { data, error } = await supabase
+          .from("academy_modules")
+          .select("id,course_id,slug,title,description,display_order")
+          .eq("course_id", course!.id)
+          .order("display_order");
+        if (error) throw error;
+        return (data ?? []).map((module) => ({
+          id: module.id,
+          course_id: module.course_id,
+          slug: module.slug,
+          title: module.title,
+          difficulty: "INTERMEDIATE",
+          duration_minutes: 30,
+          practice_labs: [] as string[],
+          sort_order: module.display_order,
+        }));
+      }
+
       const { data } = await supabase
         .from("modules")
         .select("id,course_id,slug,title,difficulty,duration_minutes,practice_labs,sort_order")
@@ -274,7 +318,7 @@ function ModuleLearningPage() {
         title: m.title,
         difficulty: m.difficulty,
         duration_minutes: m.duration_minutes,
-        practice_labs: [],
+        practice_labs: [] as string[],
         sort_order: m.order_index,
       }));
     },
@@ -283,8 +327,45 @@ function ModuleLearningPage() {
 
   // 3. Fetch Current Module Detail
   const { data: currentModule, isLoading: moduleLoading } = useQuery({
-    queryKey: ["module-detail", course?.id, moduleSlug],
+    queryKey: ["module-detail", course?.id, moduleSlug, Boolean((course as any)?.isAcademy)],
     queryFn: async () => {
+      if ((course as any)?.isAcademy) {
+        const { data: academyModule, error: moduleError } = await supabase
+          .from("academy_modules")
+          .select("id,course_id,slug,title,description,display_order")
+          .eq("course_id", course!.id)
+          .eq("slug", moduleSlug)
+          .maybeSingle();
+        if (moduleError) throw moduleError;
+        if (!academyModule) return null;
+
+        const { data: lessons, error: lessonError } = await supabase
+          .from("academy_lessons")
+          .select("id,title,content,estimated_minutes,display_order")
+          .eq("module_id", academyModule.id)
+          .eq("is_published", true)
+          .order("display_order");
+        if (lessonError) throw lessonError;
+
+        return {
+          id: academyModule.id,
+          course_id: academyModule.course_id,
+          slug: academyModule.slug,
+          title: academyModule.title,
+          notes_md:
+            (lessons ?? [])
+              .map((lesson) => `## ${lesson.title}\n\n${lesson.content}`)
+              .join("\n\n") || academyModule.description,
+          locked: false,
+          tags: ["AI", "Structured Module"],
+          difficulty: "INTERMEDIATE",
+          duration_minutes:
+            (lessons ?? []).reduce((total, lesson) => total + lesson.estimated_minutes, 0) || 30,
+          practice_labs: [] as string[],
+          sort_order: academyModule.display_order,
+        };
+      }
+
       const { data } = await supabase
         .from("modules")
         .select(
@@ -364,25 +445,54 @@ function ModuleLearningPage() {
         tags: ["Security", "Defense"],
         difficulty: "BEGINNER",
         duration_minutes: 25,
-        practice_labs: [],
+        practice_labs: [] as string[],
         sort_order: 1,
       };
     },
     enabled: !!course,
   });
   const isTestCourse = Boolean((course as any)?.is_test || course?.slug?.startsWith("zz-") || slug.startsWith("zz-"));
+  const isAcademyCourse = Boolean((course as any)?.isAcademy);
 
-  // 4. Fetch Quizzes for this module (completely omitted for test courses)
+  // 4. Fetch Quizzes for this module (completely omitted for test courses; never select answer keys)
   const { data: quizzes } = useQuery({
-    queryKey: ["module-quizzes", currentModule?.id, isTestCourse],
+    queryKey: ["module-quizzes", currentModule?.id, isTestCourse, isAcademyCourse],
     queryFn: async () => {
       if (isTestCourse) {
         return [];
       }
 
+      if (isAcademyCourse) {
+        const { data: academyQuiz, error: quizErr } = await supabase
+          .from("academy_quizzes")
+          .select("id,module_id,title")
+          .eq("module_id", currentModule!.id)
+          .eq("is_published", true)
+          .maybeSingle();
+        if (quizErr) throw quizErr;
+        if (!academyQuiz) return [];
+
+        const { data: questions, error: questionErr } = await supabase
+          .from("academy_quiz_questions")
+          .select("id,quiz_id,question,options,display_order")
+          .eq("quiz_id", academyQuiz.id)
+          .order("display_order");
+        if (questionErr) throw questionErr;
+
+        return (questions ?? []).map((question) => ({
+          id: question.id,
+          module_id: currentModule!.id,
+          question: question.question,
+          options: Array.isArray(question.options)
+            ? question.options.filter((option): option is string => typeof option === "string")
+            : [],
+          sort_order: question.display_order,
+        }));
+      }
+
       const { data } = await supabase
         .from("quizzes")
-        .select("id,module_id,question,options,correct_option,explanation,sort_order")
+        .select("id,module_id,question,options,sort_order")
         .eq("module_id", currentModule!.id)
         .order("sort_order");
 
@@ -397,8 +507,6 @@ function ModuleLearningPage() {
           module_id: currentModule!.id,
           question: q.question,
           options: q.options,
-          correct_option: q.correct_option,
-          explanation: q.explanation,
           sort_order: idx + 1,
         }));
       }
@@ -410,8 +518,6 @@ function ModuleLearningPage() {
           module_id: currentModule!.id,
           question: q.question,
           options: q.options,
-          correct_option: q.correct_option,
-          explanation: q.explanation,
           sort_order: idx + 1,
         }));
       }
@@ -423,8 +529,6 @@ function ModuleLearningPage() {
           module_id: currentModule!.id,
           question: q.question,
           options: q.options,
-          correct_option: q.correct_option,
-          explanation: q.explanation,
           sort_order: idx + 1,
         }));
       }
@@ -436,16 +540,56 @@ function ModuleLearningPage() {
 
   // 5. Fetch User Progress
   const { data: userProgress } = useQuery({
-    queryKey: ["module-user-progress", user?.id, course?.id],
+    queryKey: ["module-user-progress", user?.id, course?.id, isAcademyCourse, allModules?.length ?? 0],
     queryFn: async () => {
-      if (!user) return [];
+      if (!user || !course) return [];
+      if (isAcademyCourse) {
+        const moduleIds = (allModules ?? []).map((m) => m.id).filter(Boolean);
+        if (moduleIds.length === 0) return [];
+        const [{ data: lessons, error: lessonError }, { data: progress, error: progressError }] =
+          await Promise.all([
+            supabase
+              .from("academy_lessons")
+              .select("id,module_id")
+              .in("module_id", moduleIds)
+              .eq("is_published", true),
+            supabase
+              .from("academy_learning_progress")
+              .select("lesson_id,completion_status")
+              .eq("user_id", user.id)
+              .eq("course_id", course.id),
+          ]);
+        if (lessonError) throw lessonError;
+        if (progressError) throw progressError;
+
+        const completedLessonIds = new Set(
+          (progress ?? [])
+            .filter((item) => item.completion_status === "completed")
+            .map((item) => item.lesson_id),
+        );
+        const lessonsByModule = new Map<string, string[]>();
+        for (const lesson of lessons ?? []) {
+          const list = lessonsByModule.get(lesson.module_id) ?? [];
+          list.push(lesson.id);
+          lessonsByModule.set(lesson.module_id, list);
+        }
+        return moduleIds
+          .filter((modId) => {
+            const modLessons = lessonsByModule.get(modId) ?? [];
+            return (
+              modLessons.length > 0 &&
+              modLessons.every((lId) => completedLessonIds.has(lId))
+            );
+          })
+          .map((modId) => ({ module_id: modId, completed: true, quiz_score: null }));
+      }
       const { data } = await supabase
         .from("module_progress")
         .select("module_id,completed,quiz_score")
         .eq("user_id", user.id);
       return data ?? [];
     },
-    enabled: !!user && !!course,
+    enabled: Boolean(user && course && (!isAcademyCourse || (allModules?.length ?? 0) > 0)),
   });
 
   if (courseLoading || moduleLoading) {
@@ -568,8 +712,8 @@ function ModuleLearningPage() {
         data: { courseSlug: course.slug, moduleSlug: currentModule.slug },
       });
 
-      if (result.error) {
-        throw new Error(result.message || result.error);
+      if ((result as any).error) {
+        throw new Error((result as any).message || (result as any).error);
       }
 
       if (result.awardedBadges && result.awardedBadges.length > 0) {
@@ -831,7 +975,7 @@ function ModuleLearningPage() {
                   {quizzes.map((q, qIndex) => {
                     const selected = selectedAnswers[q.id];
                     const isChecked = checkedQuizzes[q.id];
-                    const isCorrect = selected === q.correct_option;
+                    const isCorrect = Boolean(quizResults[q.id]?.is_correct);
                     const options = Array.isArray(q.options) ? q.options : [];
 
                     return (
@@ -853,7 +997,7 @@ function ModuleLearningPage() {
                               "border-border bg-card hover:border-primary/50 text-foreground";
 
                             if (isChecked) {
-                              if (oIndex === q.correct_option) {
+                              if (isThisSelected && isCorrect) {
                                 optionStyle =
                                   "border-success bg-success/10 text-success font-medium";
                               } else if (isThisSelected && !isCorrect) {
@@ -874,7 +1018,7 @@ function ModuleLearningPage() {
                                 className={`w-full text-left p-3 min-h-[48px] rounded-lg border text-xs sm:text-sm flex items-center justify-between transition-all ${optionStyle}`}
                               >
                                 <span>{String(opt)}</span>
-                                {isChecked && oIndex === q.correct_option && (
+                                {isChecked && isThisSelected && isCorrect && (
                                   <Check className="w-4 h-4 text-success shrink-0" />
                                 )}
                                 {isChecked && isThisSelected && !isCorrect && (
@@ -912,7 +1056,7 @@ function ModuleLearningPage() {
                         {isChecked &&
                           (() => {
                             const serverResult = quizResults[q.id];
-                            const explanation = serverResult?.explanation ?? q.explanation;
+                            const explanation = serverResult?.explanation;
                             return explanation ? (
                               <div className="p-3 rounded-md bg-muted text-xs text-muted-foreground leading-relaxed border-l-2 border-primary">
                                 <span className="font-semibold text-foreground">Explanation: </span>

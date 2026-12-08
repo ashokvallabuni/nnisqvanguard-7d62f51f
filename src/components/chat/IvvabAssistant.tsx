@@ -575,7 +575,7 @@ export function IvvabAssistant() {
               onClick={toggleIvvab}
               aria-label="Open IVVAB AI Research Copilot (Ctrl+J)"
               title="Open IVVAB AI Research Copilot · Drag up or down to reposition"
-              className="group flex items-center gap-2 px-3.5 py-2.5 sm:px-4.5 sm:py-3 rounded-full bg-primary hover:bg-primary/95 text-primary-foreground font-display text-xs sm:text-sm font-bold tracking-wide shadow-xl shadow-primary/30 border border-white/20 active:scale-[0.96] transition-transform duration-150 cursor-grab active:cursor-grabbing select-none"
+              className="group flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-full bg-primary hover:bg-primary/95 text-primary-foreground font-display text-xs sm:text-sm font-bold tracking-wide shadow-md border border-white/20 active:scale-[0.96] transition-transform duration-150 cursor-grab active:cursor-grabbing select-none"
             >
               <div className="relative flex items-center justify-center">
                 <Sparkles className="w-4 h-4 text-white group-hover:rotate-12 transition-transform duration-300" />

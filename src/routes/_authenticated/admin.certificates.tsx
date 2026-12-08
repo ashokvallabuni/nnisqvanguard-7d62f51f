@@ -316,6 +316,11 @@ function AdminCertificatesPage() {
                     const isRejected = log.event_type.startsWith("COMPLETION_REJECTED");
                     const isIssued = log.event_type.includes("ISSUED");
                     const isRevoked = log.event_type.includes("REVOKED");
+                    const details = (
+                      log.details && typeof log.details === "object" && !Array.isArray(log.details)
+                        ? log.details
+                        : {}
+                    ) as Record<string, any>;
 
                     let badgeColor = "bg-white/5 text-slate-300 border-border";
                     if (isRejected) badgeColor = "bg-amber-500/10 text-amber-400 border-amber-500/20";
@@ -332,7 +337,7 @@ function AdminCertificatesPage() {
                             {log.event_type}
                           </span>
                         </td>
-                        <td className="p-4 text-slate-400 max-w-[160px] truncate" title={log.user_id}>
+                        <td className="p-4 text-slate-400 max-w-[160px] truncate" title={log.user_id ?? undefined}>
                           {log.user_id ? log.user_id.slice(0, 8) + "..." : "System"}
                         </td>
                         <td className="p-4 text-slate-300">
@@ -340,11 +345,11 @@ function AdminCertificatesPage() {
                             <div className="flex items-center gap-1.5 text-amber-300">
                               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                               <span>
-                                {log.details?.courseSlug ? `[${log.details.courseSlug}] ` : ""}
+                                {details.courseSlug ? `[${details.courseSlug}] ` : ""}
                                 {log.event_type === "COMPLETION_REJECTED_MODULES_INCOMPLETE"
-                                  ? `Modules incomplete: ${log.details?.completed ?? 0} of ${log.details?.required ?? 0} completed.`
+                                  ? `Modules incomplete: ${details.completed ?? 0} of ${details.required ?? 0} completed.`
                                   : log.event_type === "COMPLETION_REJECTED_QUIZZES_FAILED"
-                                  ? `Assessments not passed: ${log.details?.passedQuizzes ?? 0} of ${log.details?.requiredQuizzes ?? 0} passed (70% pass threshold).`
+                                  ? `Assessments not passed: ${details.passedQuizzes ?? 0} of ${details.requiredQuizzes ?? 0} passed (70% pass threshold).`
                                   : JSON.stringify(log.details)}
                               </span>
                             </div>
@@ -352,7 +357,7 @@ function AdminCertificatesPage() {
                             <div className="flex items-center gap-1.5 text-emerald-300">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                               <span>
-                                Certificate: <strong className="text-white">{log.details?.certificateNumber}</strong> | Score: {log.details?.finalScore}% | SHA-256: {log.details?.pdfSha256?.slice(0, 12)}...
+                                Certificate: <strong className="text-white">{details.certificateNumber}</strong> | Score: {details.finalScore}% | SHA-256: {String(details.pdfSha256 ?? "").slice(0, 12)}...
                               </span>
                             </div>
                           ) : (

@@ -409,7 +409,9 @@ export type Database = {
  Row: {
  id: string;
  certificate_id: string;
- certificate_hash: string;
+ certificate_hash: string | null;
+ cert_id_hash: string | null;
+ pdf_sha256: string | null;
  network: string;
  contract_address: string | null;
  tx_hash: string | null;
@@ -424,7 +426,9 @@ export type Database = {
  Insert: {
  id?: string;
  certificate_id: string;
- certificate_hash: string;
+ certificate_hash?: string | null;
+ cert_id_hash?: string | null;
+ pdf_sha256?: string | null;
  network?: string;
  contract_address?: string | null;
  tx_hash?: string | null;
@@ -439,7 +443,9 @@ export type Database = {
  Update: {
  id?: string;
  certificate_id?: string;
- certificate_hash?: string;
+ certificate_hash?: string | null;
+ cert_id_hash?: string | null;
+ pdf_sha256?: string | null;
  network?: string;
  contract_address?: string | null;
  tx_hash?: string | null;
@@ -497,14 +503,16 @@ export type Database = {
  last_error: string | null;
  provider_message_id: string | null;
  next_retry_at: string | null;
+ locked_at: string | null;
  sent_at: string | null;
+ delivered_at: string | null;
  created_at: string;
  updated_at: string;
  };
  Insert: {
  id?: string;
  certificate_id: string;
- user_id: string;
+ user_id?: string;
  recipient_email: string;
  recipient_name?: string | null;
  course_title?: string | null;
@@ -514,7 +522,9 @@ export type Database = {
  last_error?: string | null;
  provider_message_id?: string | null;
  next_retry_at?: string | null;
+ locked_at?: string | null;
  sent_at?: string | null;
+ delivered_at?: string | null;
  created_at?: string;
  updated_at?: string;
  };
@@ -531,11 +541,21 @@ export type Database = {
  last_error?: string | null;
  provider_message_id?: string | null;
  next_retry_at?: string | null;
+ locked_at?: string | null;
  sent_at?: string | null;
+ delivered_at?: string | null;
  created_at?: string;
  updated_at?: string;
  };
- Relationships: [];
+ Relationships: [
+ {
+ foreignKeyName: "certificate_email_jobs_certificate_id_fkey";
+ columns: ["certificate_id"];
+ isOneToOne: false;
+ referencedRelation: "certificates";
+ referencedColumns: ["id"];
+ },
+ ];
  };
  certificates: {
  Row: {
@@ -546,6 +566,7 @@ export type Database = {
  completed_at: string | null;
  course_id: string | null;
  course_title: string;
+ email_status: string | null;
  final_score: number | null;
  id: string;
  issued_at: string;
@@ -559,6 +580,7 @@ export type Database = {
  status: string | null;
  user_id: string;
  verification_hash: string | null;
+ verification_token: string | null;
  verification_url: string | null;
  };
  Insert: {
@@ -569,6 +591,7 @@ export type Database = {
  completed_at?: string | null;
  course_id?: string | null;
  course_title: string;
+ email_status?: string | null;
  final_score?: number | null;
  id?: string;
  issued_at?: string;
@@ -582,6 +605,7 @@ export type Database = {
  status?: string | null;
  user_id: string;
  verification_hash?: string | null;
+ verification_token?: string | null;
  verification_url?: string | null;
  };
  Update: {
@@ -592,6 +616,7 @@ export type Database = {
  completed_at?: string | null;
  course_id?: string | null;
  course_title?: string;
+ email_status?: string | null;
  final_score?: number | null;
  id?: string;
  issued_at?: string;
@@ -605,6 +630,7 @@ export type Database = {
  status?: string | null;
  user_id?: string;
  verification_hash?: string | null;
+ verification_token?: string | null;
  verification_url?: string | null;
  };
  Relationships: [
@@ -718,27 +744,42 @@ export type Database = {
  };
  course_completions: {
  Row: {
+ certificate_id: string | null;
  completed_at: string;
+ completed_modules: number | null;
  course_id: string;
  created_at: string | null;
+ final_score: number | null;
  id: string;
+ requirements_snapshot: Json | null;
  score: number | null;
+ total_modules: number | null;
  user_id: string;
  };
  Insert: {
+ certificate_id?: string | null;
  completed_at?: string;
+ completed_modules?: number | null;
  course_id: string;
  created_at?: string | null;
+ final_score?: number | null;
  id?: string;
+ requirements_snapshot?: Json | null;
  score?: number | null;
+ total_modules?: number | null;
  user_id: string;
  };
  Update: {
+ certificate_id?: string | null;
  completed_at?: string;
+ completed_modules?: number | null;
  course_id?: string;
  created_at?: string | null;
+ final_score?: number | null;
  id?: string;
+ requirements_snapshot?: Json | null;
  score?: number | null;
+ total_modules?: number | null;
  user_id?: string;
  };
  Relationships: [];
@@ -751,6 +792,7 @@ export type Database = {
  id: string;
  is_test: boolean | null;
  level: string;
+ phase_id: string | null;
  slug: string;
  sort_order: number;
  status: string;
@@ -765,6 +807,7 @@ export type Database = {
  id?: string;
  is_test?: boolean | null;
  level?: string;
+ phase_id?: string | null;
  slug: string;
  sort_order?: number;
  status?: string;
@@ -779,6 +822,7 @@ export type Database = {
  id?: string;
  is_test?: boolean | null;
  level?: string;
+ phase_id?: string | null;
  slug?: string;
  sort_order?: number;
  status?: string;
@@ -1802,6 +1846,36 @@ export type Database = {
  };
  Relationships: [];
  };
+ learning_phases: {
+ Row: {
+ created_at: string | null;
+ description: string | null;
+ id: string;
+ name: string;
+ slug: string;
+ sort_order: number;
+ updated_at: string | null;
+ };
+ Insert: {
+ created_at?: string | null;
+ description?: string | null;
+ id?: string;
+ name: string;
+ slug: string;
+ sort_order?: number;
+ updated_at?: string | null;
+ };
+ Update: {
+ created_at?: string | null;
+ description?: string | null;
+ id?: string;
+ name?: string;
+ slug?: string;
+ sort_order?: number;
+ updated_at?: string | null;
+ };
+ Relationships: [];
+ };
  lessons: {
  Row: {
  content_md: string | null;
@@ -2578,6 +2652,10 @@ export type Database = {
  };
  };
  Functions: {
+ claim_next_email_jobs: {
+ Args: { batch_size?: number; timeout_seconds?: number };
+ Returns: Database["public"]["Tables"]["certificate_email_jobs"]["Row"][];
+ };
  has_role:
  | {
  Args: {
@@ -2587,6 +2665,25 @@ export type Database = {
  Returns: boolean;
  }
  | { Args: { role: string; user_id: string }; Returns: boolean };
+ lookup_certificate_public: {
+ Args: { lookup_number: string };
+ Returns: {
+ certificate_number: string;
+ masked_recipient_name: string;
+ course_title: string;
+ issuer: string;
+ issued_at: string;
+ final_score: number | null;
+ pdf_sha256: string | null;
+ blockchain_status: string | null;
+ blockchain_tx_hash: string | null;
+ blockchain_network: string | null;
+ revoked: boolean | null;
+ revoked_reason: string | null;
+ revoked_at: string | null;
+ verification_status: string;
+ }[];
+ };
  };
  Enums: {
  app_role: "user" | "admin";

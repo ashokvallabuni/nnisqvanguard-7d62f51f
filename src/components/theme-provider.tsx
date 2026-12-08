@@ -15,14 +15,14 @@ type ThemeProviderState = {
 }
 
 const ThemeProviderContext = createContext<ThemeProviderState>({
-  theme: "dark",
+  theme: "light",
   setTheme: () => null,
   toggleTheme: () => null,
 })
 
 export function ThemeProvider({
   children,
-  defaultTheme = "dark",
+  defaultTheme = "light",
   storageKey = "nisq-theme",
   ...props
 }: ThemeProviderProps) {
@@ -31,7 +31,9 @@ export function ThemeProvider({
       const stored =
         localStorage.getItem(storageKey) || localStorage.getItem("course-theme")
       if (stored === "light" || stored === "dark") return stored
-    } catch {}
+    } catch {
+      /* ignore storage errors */
+    }
     return defaultTheme
   })
 
@@ -59,7 +61,9 @@ export function ThemeProvider({
       try {
         localStorage.setItem(storageKey, newTheme)
         localStorage.setItem("course-theme", newTheme)
-      } catch {}
+      } catch {
+        /* ignore storage errors */
+      }
 
       if (document.startViewTransition) {
         document.documentElement.classList.add("theme-switching")

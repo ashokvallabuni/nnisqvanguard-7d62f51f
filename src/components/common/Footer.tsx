@@ -54,7 +54,7 @@ function Column({ title, links }: { title: string; links: FooterLink[] }) {
 
 export function Footer() {
   return (
-    <footer className="bg-nisq-offwhite border-t border-nisq-border">
+    <footer className="bg-nisq-offwhite border-t border-nisq-border pb-6 md:pb-0">
       <div className="container-nv py-14 md:py-16">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>

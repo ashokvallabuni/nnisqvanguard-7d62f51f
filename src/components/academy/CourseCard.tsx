@@ -49,20 +49,20 @@ export function CourseCard({ course, progress }: CourseCardProps) {
 
   return (
     <div
-      className={`group nv-glow-border h-full flex flex-col justify-between overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-glow active:scale-[0.99] ${
-        notAccessible ? "opacity-70 grayscale-[0.3]" : ""
+      className={`group h-full flex flex-col justify-between overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(15,23,42,0.08)] active:scale-[0.99] ${
+        notAccessible ? "opacity-75" : ""
       }`}
       style={{
         backgroundColor: "var(--course-card-bg)",
         borderColor: "var(--course-card-border)",
         borderWidth: "1px",
-        borderRadius: "16px",
-        boxShadow: "0 4px 20px rgba(10, 124, 255, 0.05)",
+        borderRadius: "8px",
+        boxShadow: "0 1px 3px rgba(15, 23, 42, 0.06)",
       }}
       aria-label={`${course.title} ${notAccessible ? "locked course" : "course"}`}
     >
       {/* Thumbnail Area with Topic Sticker */}
-      <div className="w-full relative overflow-hidden bg-[#050B14] border-b border-[var(--course-card-border)] flex items-center justify-center nv-media">
+      <div className="w-full relative overflow-hidden bg-[#0F172A] border-b border-[var(--course-card-border)] flex items-center justify-center nv-media">
         <CourseSticker
           courseSlug={course.slug}
           courseId={course.id}
@@ -73,14 +73,14 @@ export function CourseCard({ course, progress }: CourseCardProps) {
         {/* Badges Overlay on Thumbnail */}
         <div className="absolute top-3 left-3 flex gap-2 z-10">
           {isComingSoon && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-1 rounded border bg-[#081522]/90 text-white/90 border-[#16283A] shadow-sm backdrop-blur-sm">
-              <Sparkles className="w-3 h-3 text-[#00B8FF]" />
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-1 rounded-[6px] border bg-[#EFF6FF] text-[#1E3A5F] border-[#E2E8F0] shadow-xs">
+              <Sparkles className="w-3 h-3 text-[#2B5B84]" />
               <span>Coming Soon</span>
             </span>
           )}
           {isLocked && !isComingSoon && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-1 rounded border bg-red-950/80 text-red-300 border-red-800/80 shadow-sm backdrop-blur-sm">
-              <Lock className="w-3 h-3 text-red-400" />
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-1 rounded-[6px] border bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA] shadow-xs">
+              <Lock className="w-3 h-3 text-[#B91C1C]" />
               <span>Locked</span>
             </span>
           )}
@@ -161,7 +161,7 @@ export function CourseCard({ course, progress }: CourseCardProps) {
               type="button"
               disabled
               aria-disabled="true"
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 font-semibold text-sm rounded-[10px] bg-[var(--course-card-border)]/60 text-[var(--course-title)]/60 cursor-not-allowed opacity-60 select-none transition-all duration-200"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 font-semibold text-sm rounded-[6px] bg-[#F8FAFC] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#475569] dark:text-[#94A3B8] cursor-not-allowed opacity-80 select-none transition-all duration-200"
             >
               <Lock className="w-4 h-4" />
               <span>{isComingSoon ? "COMING SOON" : "LOCKED"}</span>
@@ -170,7 +170,7 @@ export function CourseCard({ course, progress }: CourseCardProps) {
             <Link
               to="/learn/$slug"
               params={{ slug: course.slug }}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 font-semibold text-sm rounded-[10px] bg-[var(--course-btn-bg)] text-[var(--course-btn-text)] shadow-card hover:bg-[var(--course-btn-hover)] hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200 cursor-pointer select-none"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 font-semibold text-sm rounded-[6px] bg-[var(--course-btn-bg)] text-[var(--course-btn-text)] shadow-xs hover:bg-[var(--course-btn-hover)] active:scale-[0.98] transition-all duration-200 cursor-pointer select-none"
             >
               <span className="font-bold tracking-wide">{currentProgress >= 100 ? "VIEW COURSE DETAILS" : currentProgress > 0 ? "CONTINUE LEARNING" : "START LEARNING"}</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />

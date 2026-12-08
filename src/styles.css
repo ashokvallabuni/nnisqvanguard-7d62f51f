@@ -6,69 +6,81 @@
 
 /* ==========================================================================
    NISQ VANGUARD — DESIGN TOKENS (single source of truth)
-   Light theme only. White + Nano Blue. Hex values live ONLY in this block.
+   Light-first Enterprise Navy & Slate palette.
    ========================================================================== */
 :root {
   color-scheme: light;
 
   /* Brand palette */
-  --nisq-blue: #0a7cff;
-  --nisq-blue-bright: #00b8ff;
-  --nisq-blue-soft: #38bdf8;
-  --nisq-blue-tint: #eaf4ff;
+  --nisq-blue: #1e3a5f;
+  --nisq-blue-hover: #152c4a;
+  --nisq-blue-bright: #2b5b84;
+  --nisq-blue-soft: #3b82f6;
+  --nisq-blue-tint: #eff6ff;
   --nisq-white: #ffffff;
   --nisq-offwhite: #f8fafc;
-  --nisq-ink: #050b14;
-  --nisq-text: #64748b;
-  --nisq-muted: #94a3b8;
+  --nisq-ink: #0f172a;
+  --nisq-text: #475569;
+  --nisq-muted: #475569;
   --nisq-ash: #94a3b8; /* decorative / disabled / placeholder only */
   --nisq-border: #e2e8f0;
-  --nisq-navy: #050b14; /* lab terminal panel only */
-  --nisq-danger: #dc2626;
+  --nisq-navy: #0f172a; /* lab terminal panel only */
+  --nisq-success: #15803d;
+  --nisq-success-tint: #f0fdf4;
+  --nisq-warning: #b45309;
+  --nisq-warning-tint: #fffbeb;
+  --nisq-danger: #b91c1c;
   --nisq-danger-tint: #fef2f2;
   --nisq-btn-secondary-text: var(--nisq-blue);
 
-  /* Elevation (shadow colours are tokens too) */
-  --elev-card: 0 1px 3px rgb(15 23 42 / 0.08);
-  --elev-nav: 0 2px 12px rgb(15 23 42 / 0.08);
-  --elev-pop: 0 12px 32px rgb(15 23 42 / 0.12);
-  --elev-glow: 0 8px 28px rgb(10 124 255 / 0.16);
-  --elev-lift: 0 14px 36px -12px rgb(10 124 255 / 0.28), 0 2px 6px rgb(15 23 42 / 0.06);
-  --scrim: rgb(15 23 42 / 0.4);
+  /* Elevation (subtle enterprise shadows) */
+  --elev-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --elev-nav: 0 1px 4px rgba(15, 23, 42, 0.06);
+  --elev-pop: 0 8px 24px rgba(15, 23, 42, 0.1);
+  --elev-glow: 0 2px 8px rgba(30, 58, 95, 0.08);
+  --elev-lift: 0 6px 16px rgba(15, 23, 42, 0.08);
+  --scrim: rgba(15, 23, 42, 0.45);
 
   --nisq-bg: var(--nisq-white);
   --nisq-card: var(--nisq-white);
   --nisq-on-primary: #ffffff;
 
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
-  /* Motion system — one timing/easing vocabulary for the whole product */
+  /* Motion system — subtle, consistent timing */
   --dur-fast: 140ms;
-  --dur-base: 220ms;
-  --dur-slow: 320ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --nisq-white: #081522; /* Cards */
-  --nisq-offwhite: #050b14; /* Navy background */
-  --nisq-bg: #050b14; /* Deep sovereign cybersecurity navy background */
-  --nisq-card: #081522; /* Distinct layered card surface */
-  --nisq-on-primary: #ffffff; /* High contrast white on primary blue */
-  --nisq-ink: #f8fafc; /* Pure white text for headings */
-  --nisq-text: #cbd5e1; /* Ash readable text for secondary content */
-  --nisq-muted: #94a3b8; /* Muted metadata text (WCAG AA compliant) */
-  --nisq-border: #16283a;
-  --nisq-blue-tint: #071a33; /* Darker blue tint for hover */
-  --nisq-btn-secondary-text: #38bdf8;
-  --scrim: rgb(0 0 0 / 0.75);
-  --elev-card: 0 4px 20px -2px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(22 40 58 / 0.8);
-  --elev-nav: 0 4px 24px rgb(0 0 0 / 0.65);
-  --elev-pop: 0 16px 40px rgb(0 0 0 / 0.75);
-  --elev-glow: 0 0 25px rgb(0 184 255 / 0.18);
-  --elev-lift: 0 12px 32px -8px rgb(0 184 255 / 0.22), 0 4px 12px rgb(0 0 0 / 0.5);
+  --nisq-white: #0f172a; /* Cards */
+  --nisq-offwhite: #0b1120; /* Secondary surface */
+  --nisq-bg: #0b1120;
+  --nisq-card: #0f172a;
+  --nisq-on-primary: #ffffff;
+  --nisq-blue: #2b5b84;
+  --nisq-blue-hover: #1e3a5f;
+  --nisq-blue-bright: #3b82f6;
+  --nisq-blue-soft: #60a5fa;
+  --nisq-ink: #f8fafc;
+  --nisq-text: #cbd5e1;
+  --nisq-muted: #94a3b8;
+  --nisq-border: #1e293b;
+  --nisq-blue-tint: #172554;
+  --nisq-btn-secondary-text: #93c5fd;
+  --nisq-success: #22c55e;
+  --nisq-warning: #f59e0b;
+  --nisq-danger: #ef4444;
+  --scrim: rgba(0, 0, 0, 0.72);
+  --elev-card: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(30, 41, 59, 0.8);
+  --elev-nav: 0 2px 12px rgba(0, 0, 0, 0.45);
+  --elev-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --elev-glow: 0 2px 10px rgba(43, 91, 132, 0.16);
+  --elev-lift: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 @theme {
@@ -115,9 +127,9 @@
   --color-accent-foreground: var(--nisq-on-primary);
   --color-destructive: var(--nisq-danger);
   --color-destructive-foreground: var(--nisq-on-primary);
-  --color-success: var(--nisq-blue);
-  --color-warning: var(--nisq-text);
-  --color-info: var(--nisq-blue);
+  --color-success: var(--nisq-success);
+  --color-warning: var(--nisq-warning);
+  --color-info: var(--nisq-blue-bright);
   --color-cyber: var(--nisq-blue);
   --color-border: var(--nisq-border);
   --color-input: var(--nisq-border);
@@ -131,10 +143,10 @@
   --color-sidebar-border: var(--nisq-border);
   --color-sidebar-ring: var(--nisq-blue-soft);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 }
 
 /* ==========================================================================
@@ -265,7 +277,7 @@
 @utility nv-card {
   background: var(--nisq-white);
   border: 1px solid var(--nisq-border);
-  border-radius: 1rem;
+  border-radius: 8px;
   padding: 1.5rem;
   box-shadow: var(--elev-card);
   transition:
@@ -277,7 +289,7 @@
 @utility nv-card-hover {
   @media (hover: hover) {
     &:hover {
-      border-color: color-mix(in srgb, var(--nisq-blue) 55%, var(--nisq-border));
+      border-color: color-mix(in srgb, var(--nisq-blue) 45%, var(--nisq-border));
       box-shadow: var(--elev-lift);
     }
   }
@@ -288,7 +300,7 @@
   isolation: isolate;
   background: var(--nisq-white);
   border: 1px solid var(--nisq-border);
-  border-radius: 1rem;
+  border-radius: 8px;
   padding: 1.5rem;
   box-shadow: var(--elev-card);
   transition:
@@ -298,9 +310,9 @@
   -webkit-tap-highlight-color: transparent;
   @media (hover: hover) {
     &:hover {
-      border-color: color-mix(in srgb, var(--nisq-blue) 55%, var(--nisq-border));
+      border-color: color-mix(in srgb, var(--nisq-blue) 45%, var(--nisq-border));
       box-shadow: var(--elev-lift);
-      transform: translateY(-3px);
+      transform: translateY(-2px);
     }
   }
   &:active {
@@ -1365,13 +1377,13 @@
   background-size: 32px 32px;
 }
 
-/* Glow effects */
+/* Clean enterprise accent borders without neon glows */
 .glow-cyber-border {
-  box-shadow: 0 0 15px -3px rgba(0, 184, 255, 0.25), inset 0 0 15px -3px rgba(10, 124, 255, 0.15);
+  box-shadow: var(--elev-card);
 }
 
 .glow-cyber-text {
-  text-shadow: 0 0 12px rgba(0, 184, 255, 0.45);
+  text-shadow: none;
 }
 
 /* Reduced motion accessibility */

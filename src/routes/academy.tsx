@@ -332,21 +332,21 @@ function AcademyPage() {
     <div className="min-h-screen pb-12 academy-theme overflow-x-clip">
       <style>{`
         .academy-theme {
-          --course-card-bg: #EAF4FF;
-          --course-card-border: #CFE4FF;
-          --course-title: #050B14;
+          --course-card-bg: #FFFFFF;
+          --course-card-border: #E2E8F0;
+          --course-title: #0F172A;
           --course-text: #475569;
-          --course-btn-bg: #0A7CFF;
-          --course-btn-hover: #00B8FF;
+          --course-btn-bg: #1E3A5F;
+          --course-btn-hover: #152C4A;
           --course-btn-text: #FFFFFF;
         }
         :root[data-theme="dark"] .academy-theme {
-          --course-card-bg: #081522;
-          --course-card-border: #16283A;
-          --course-title: #FFFFFF;
+          --course-card-bg: #0F172A;
+          --course-card-border: #1E293B;
+          --course-title: #F8FAFC;
           --course-text: #94A3B8;
-          --course-btn-bg: #0A7CFF;
-          --course-btn-hover: #00B8FF;
+          --course-btn-bg: #2B5B84;
+          --course-btn-hover: #1E3A5F;
           --course-btn-text: #FFFFFF;
         }
       `}</style>
@@ -389,11 +389,10 @@ function AcademyPage() {
               type="button"
               aria-pressed={activeDivision === "ai"}
               onClick={() => handleSelectDivision("ai")}
-              className={`w-full text-left p-5 sm:p-6 rounded-2xl border transition-all duration-200 cursor-pointer active:scale-[0.99] min-h-[120px] flex flex-col justify-between gap-3 ${
-                activeDivision === "ai"
-                  ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/30"
-                  : "border-border bg-card hover:border-primary/50 hover:bg-muted/30"
-              }`}
+              className={`w-full text-left p-5 sm:p-6 rounded-2xl border transition-all duration-200 cursor-pointer active:scale-[0.99] min-h-[120px] flex flex-col justify-between gap-3 ${activeDivision === "ai"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/30"
+                : "border-border bg-card hover:border-primary/50 hover:bg-muted/30"
+                }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
@@ -425,11 +424,10 @@ function AcademyPage() {
               type="button"
               aria-pressed={activeDivision === "cybersecurity"}
               onClick={() => handleSelectDivision("cybersecurity")}
-              className={`w-full text-left p-5 sm:p-6 rounded-2xl border transition-all duration-200 cursor-pointer active:scale-[0.99] min-h-[120px] flex flex-col justify-between gap-3 ${
-                activeDivision === "cybersecurity"
-                  ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/30"
-                  : "border-border bg-card hover:border-primary/50 hover:bg-muted/30"
-              }`}
+              className={`w-full text-left p-5 sm:p-6 rounded-2xl border transition-all duration-200 cursor-pointer active:scale-[0.99] min-h-[120px] flex flex-col justify-between gap-3 ${activeDivision === "cybersecurity"
+                ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/30"
+                : "border-border bg-card hover:border-primary/50 hover:bg-muted/30"
+                }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
@@ -510,11 +508,10 @@ function AcademyPage() {
                   key={lvl}
                   type="button"
                   onClick={() => setSelectedLevel(lvl)}
-                  className={`flex-1 sm:flex-initial px-3 min-h-[40px] rounded-lg text-xs font-semibold capitalize transition-all whitespace-nowrap cursor-pointer select-none active:scale-95 flex items-center justify-center ${
-                    selectedLevel === lvl
-                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                  }`}
+                  className={`flex-1 sm:flex-initial px-3 min-h-[40px] rounded-lg text-xs font-semibold capitalize transition-all whitespace-nowrap cursor-pointer select-none active:scale-95 flex items-center justify-center ${selectedLevel === lvl
+                    ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    }`}
                 >
                   {lvl}
                 </button>

@@ -203,7 +203,7 @@ export async function retryCertificateEmailJob({
   if (job.delivery_status === "SENT") {
     return {
       status: "ALREADY_SENT",
-      providerMessageId: job.provider_message_id,
+      providerMessageId: job.provider_message_id ?? undefined,
       from: process.env.MAIL_FROM || "NISQ Vanguard Academy <ashokvallabuni@nisqvanguard.in>",
       recipient: job.recipient_email,
       attempts: job.attempts,

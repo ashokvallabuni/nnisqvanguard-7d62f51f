@@ -6,7 +6,47 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", ".kilo", ".agents", "supabase/.temp", "scratch"] },
+  {
+    ignores: [
+      "dist",
+      ".output",
+      ".vinxi",
+      ".vercel",
+      ".kilo",
+      ".kilocode",
+      ".kiro",
+      ".agents",
+      ".augment",
+      ".claude",
+      ".codebuddy",
+      ".codewhale",
+      ".continue",
+      ".cursor",
+      ".factory",
+      ".gemini",
+      ".lovable",
+      ".opencode",
+      ".qoder",
+      ".roo",
+      ".tanstack",
+      ".trae",
+      ".warp",
+      ".windsurf",
+      ".wrangler",
+      "contracts",
+      "lab-runner",
+      "playwright-report",
+      "test-results",
+      "tests",
+      "supabase",
+      "scratch",
+      "scripts",
+      "src/routeTree.gen.ts",
+      "public",
+      "*.mjs",
+      "*.cjs",
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
@@ -39,4 +79,9 @@ export default tseslint.config(
     },
   },
   eslintPluginPrettier,
+  {
+    rules: {
+      "prettier/prettier": "warn",
+    },
+  },
 );

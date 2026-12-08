@@ -14,14 +14,14 @@ import { RouteProgress, RouteTransition } from "@/components/common/RouteTransit
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { AuthProvider, useAuth } from "../lib/auth-context";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { TopNav, BottomNav } from "@/components/common/Navigation";
 import { PALETTE } from "@/lib/palette";
 import { Footer } from "@/components/common/Footer";
-import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { IvvabChatProvider } from "@/lib/ivvab-chat";
 import { Shield } from "lucide-react";
 import { useState } from "react";
@@ -186,7 +186,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="light" className="light" suppressHydrationWarning>
       <head>
         <HeadContent />
         <script
@@ -194,7 +194,7 @@ function RootShell({ children }: { children: ReactNode }) {
             __html: `
        (function() {
          try {
-           var saved = localStorage.getItem('nisq-theme') || localStorage.getItem('course-theme') || 'dark';
+           var saved = localStorage.getItem('nisq-theme') || localStorage.getItem('course-theme') || 'light';
             document.documentElement.setAttribute('data-theme', saved);
             if (saved === 'dark') {
               document.documentElement.classList.add('dark');
@@ -240,20 +240,20 @@ function AdminTacticalPreviewBar() {
   if (!isAdmin) return null;
 
   return (
-    <div className="w-full bg-nisq-blue-tint text-nisq-ink border-b border-nisq-border text-xs flex items-center justify-between px-4 py-1.5">
-      <div className="flex items-center gap-2 text-accent">
-        <Shield className="w-3.5 h-3.5" />
+    <div className="w-full bg-nisq-blue-tint text-nisq-ink border-b border-nisq-border text-xs flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 sm:px-4 py-1.5">
+      <div className="flex items-center gap-2 text-nisq-blue">
+        <Shield className="w-3.5 h-3.5 shrink-0" />
         <span className="font-bold tracking-wider text-nisq-blue">ADMIN CONSOLE ACTIVE</span>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <span className="text-nisq-blue hidden sm:inline">VIEWING AS:</span>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           {(["ADMIN", "LEARNER", "ORGANIZATION"] as const).map((view) => (
             <label
               key={view}
-              className={`flex items-center gap-1.5 cursor-pointer transition-colors ${adminView === view
+              className={`flex items-center gap-1.5 min-h-[28px] cursor-pointer transition-colors ${adminView === view
                 ? "text-nisq-blue font-semibold"
-                : "text-nisq-blue hover:text-nisq-ink"
+                : "text-nisq-text hover:text-nisq-ink"
                 }`}
             >
               <input
@@ -287,17 +287,22 @@ function PWARegister() {
   return null;
 }
 
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster theme={theme} />;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="dark" storageKey="nisq-theme">
+      <ThemeProvider defaultTheme="light" storageKey="nisq-theme">
         <AuthProvider>
           <IvvabChatProvider>
             <PWARegister />
             <AuthListener />
             <AdminTacticalPreviewBarWrapper />
-            <Toaster theme="dark" />
+            <ThemedToaster />
           </IvvabChatProvider>
         </AuthProvider>
       </ThemeProvider>
@@ -312,14 +317,13 @@ function AdminTacticalPreviewBarWrapper() {
     location.pathname.startsWith("/cyber-range/lab/") ||
     location.pathname.startsWith("/cyber-range/interactive/");
 
- return (
- <div
- className={`min-h-screen relative flex flex-col overflow-x-clip bg-nisq-white ${
- isLabInteractive ? "" : "pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0"
- }`}
- >
- <header className="sticky top-0 z-50 w-full flex flex-col bg-nisq-white">
- {isAdmin && <AdminTacticalPreviewBar />}
+  return (
+    <div
+      className={`min-h-screen relative flex flex-col overflow-x-clip bg-nisq-white ${isLabInteractive ? "" : "pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0"
+        }`}
+    >
+      <header className="sticky top-0 z-50 w-full flex flex-col bg-nisq-white">
+        {isAdmin && <AdminTacticalPreviewBar />}
         <RouteProgress />
         <TopNav />
       </header>

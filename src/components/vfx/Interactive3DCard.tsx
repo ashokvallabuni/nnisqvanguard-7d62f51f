@@ -64,16 +64,16 @@ export function Interactive3DCard({
       onPointerLeave={handlePointerLeave}
       style={style}
       className={cn(
-        "relative rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#16283A] bg-white/95 dark:bg-[#081522]/90 backdrop-blur-md shadow-card dark:shadow-[0_4px_24px_rgba(0,0,0,0.4)] transition-all duration-200 group",
+        "relative rounded-[8px] overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0F172A] shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:border-[#2B5B84]/50 hover:shadow-[0_6px_16px_rgba(15,23,42,0.08)] transition-all duration-200 group",
         className
       )}
     >
-      {/* Dynamic Specular Light Glow */}
+      {/* Subtle hover highlight */}
       <div
-        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300 rounded-2xl"
+        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300 rounded-[8px]"
         style={{
-          opacity: glowPos.opacity,
-          background: `radial-gradient(circle 260px at ${glowPos.x}% ${glowPos.y}%, ${glowColor || "var(--nisq-blue-tint)"}, transparent 70%)`,
+          opacity: glowPos.opacity * 0.35,
+          background: `radial-gradient(circle 240px at ${glowPos.x}% ${glowPos.y}%, #EFF6FF, transparent 70%)`,
         }}
         aria-hidden="true"
       />
