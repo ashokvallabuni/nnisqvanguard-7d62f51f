@@ -14,7 +14,7 @@ import { RouteProgress, RouteTransition } from "@/components/common/RouteTransit
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthProvider, useAuth } from "../lib/auth-context";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useRegisterSW } from "virtual:pwa-register/react";
