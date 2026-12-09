@@ -23,6 +23,7 @@ import { teamData } from "@/data/team";
 import { CyberCircuitCanvas } from "@/components/vfx/CyberCircuitCanvas";
 import { Interactive3DCard } from "@/components/vfx/Interactive3DCard";
 import { PremiumButton } from "@/components/common/PremiumButton";
+import { WolfWatermark } from "@/components/common/WolfWatermark";
 import { FounderFlipCard } from "@/components/home/FounderFlipCard";
 
 const nisqLogo = "/assets/nisq-logo.webp";
@@ -56,8 +57,9 @@ export function CyberIntelligenceHome() {
           HERO COMMAND CENTER SECTION
           ========================================================================= */}
       <section className="relative flex items-center justify-center pt-16 sm:pt-20 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden bg-[#F8FAFC] dark:bg-[#0B1120] border-b border-[#E2E8F0] dark:border-[#1E293B]">
-        {/* Subtle Enterprise Circuit Canvas */}
+        {/* Subtle Enterprise Circuit Canvas & Official Wolf Watermark */}
         <CyberCircuitCanvas className="absolute inset-0 w-full h-full z-0 opacity-25 dark:opacity-40" density="low" />
+        <WolfWatermark position="center" size="hero" />
 
         <div className="relative z-10 w-full max-w-6xl mx-auto flex flex-col items-center text-center">
           {/* Live Telemetry Status Ticker */}
@@ -282,7 +284,8 @@ export function CyberIntelligenceHome() {
       {/* =========================================================================
           FEATURED LAB SHOWCASE SECTION
           ========================================================================= */}
-      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 overflow-hidden border-t border-[#E2E8F0] dark:border-[#1E293B]">
+        <WolfWatermark position="right" size="section" />
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-12 gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[6px] bg-[#EFF6FF] dark:bg-[#172554] border border-[#E2E8F0] dark:border-[#1E3A5F] text-xs font-mono font-semibold text-[#1E3A5F] dark:text-[#93C5FD] mb-2">
@@ -390,7 +393,8 @@ export function CyberIntelligenceHome() {
       {/* =========================================================================
           COMMAND TEAM SECTION
           ========================================================================= */}
-      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10 overflow-hidden border-t border-[#E2E8F0] dark:border-[#1E293B]">
+        <WolfWatermark position="right" size="section" />
         <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-14">
           <h2 className="font-display font-extrabold text-3xl text-[#0F172A] dark:text-white tracking-tight mb-2">
             Command Leadership

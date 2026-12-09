@@ -23,6 +23,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { PageHeader } from "@/components/common/PageHeader";
+import { WolfWatermark } from "@/components/common/WolfWatermark";
 import { ACADEMY_BADGES } from "@/lib/badge-engine";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -350,6 +351,9 @@ function StudentDashboard() {
 
  return (
  <div className="min-h-screen pt-16 pb-24">
+ <div className="relative overflow-hidden">
+ <WolfWatermark position="right" size="compact" />
+ <div className="relative z-10">
  <PageHeader
  badge="STUDENT COMMAND CENTER"
  badgeVariant="primary"
@@ -357,6 +361,8 @@ function StudentDashboard() {
  subtitle="Authoritative learning trajectory, verified skill competencies, and active IVVAB LABS sandboxes."
  breadcrumbs={[{ label: "Home", to: "/" }, { label: "Command Center" }]}
  />
+ </div>
+ </div>
 
  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 grid grid-cols-1 xl:grid-cols-3 gap-8 lg:gap-10">
  {/* Main Content Column */}

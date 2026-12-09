@@ -856,7 +856,11 @@ function ModuleLearningPage() {
           },
         });
       } else {
-        toast.error("Unable to verify answer. Please check your connection and try again.");
+        toast.error(
+          msg && msg.length < 180
+            ? `Verification error: ${msg}`
+            : "Unable to verify answer right now. Your selection is preserved—please try again.",
+        );
       }
     } finally {
       setVerifyingQuizId(null);

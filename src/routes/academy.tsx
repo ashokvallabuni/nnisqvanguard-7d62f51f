@@ -14,6 +14,7 @@ import { getCourseImage } from "@/data/course-images";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { PageHeader } from "@/components/common/PageHeader";
+import { WolfWatermark } from "@/components/common/WolfWatermark";
 import { useIvvabChat } from "@/lib/ivvab-chat";
 import { CourseCard, type CourseData } from "@/components/academy/CourseCard";
 import { GridSkeleton } from "@/components/common/SkeletonLoaders";
@@ -351,25 +352,30 @@ function AcademyPage() {
         }
       `}</style>
 
-      <PageHeader
-        badge="NISQ VANGUARD ACADEMY"
-        badgeVariant="primary"
-        title="Structured Cybersecurity & AI Engineering Academy"
-        subtitle="Develop operational mastery by understanding how systems behave, analyzing real evidence, and validating skills through structured modules and IVVAB LABS."
-        breadcrumbs={[{ label: "Home", to: "/" }, { label: "Academy" }]}
-        action={
-          <button
-            type="button"
-            onClick={() =>
-              openIvvab("Which course in NISQ Vanguard Academy do you recommend for my background?")
+      <div className="relative overflow-hidden">
+        <WolfWatermark position="right" size="section" />
+        <div className="relative z-10">
+          <PageHeader
+            badge="NISQ VANGUARD ACADEMY"
+            badgeVariant="primary"
+            title="Structured Cybersecurity & AI Engineering Academy"
+            subtitle="Develop operational mastery by understanding how systems behave, analyzing real evidence, and validating skills through structured modules and IVVAB LABS."
+            breadcrumbs={[{ label: "Home", to: "/" }, { label: "Academy" }]}
+            action={
+              <button
+                type="button"
+                onClick={() =>
+                  openIvvab("Which course in NISQ Vanguard Academy do you recommend for my background?")
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[8px] border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-mono font-semibold transition-all active:scale-[0.98] cursor-pointer shadow-xs"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>ASK IVVAB AI</span>
+              </button>
             }
-            className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[8px] border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-mono font-semibold transition-all active:scale-[0.98] cursor-pointer shadow-xs"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>ASK IVVAB AI</span>
-          </button>
-        }
-      />
+          />
+        </div>
+      </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-10 space-y-8 sm:space-y-10">
         {/* SECTION 1: LEARNING DIVISIONS (SEPARATE AI & CYBERSECURITY CATALOGS) */}

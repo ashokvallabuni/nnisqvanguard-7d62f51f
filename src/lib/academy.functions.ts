@@ -32,41 +32,92 @@ export const completeModule = createServerFn({ method: "POST" })
  .eq("is_published", true)
  .eq("is_available", true)
  .maybeSingle();
- if (academyCourse) {
- const { data: academyModule } = await supabase
- .from("academy_modules")
- .select("id")
- .eq("course_id", academyCourse.id)
- .eq("slug", data.moduleSlug)
- .maybeSingle();
- if (!academyModule) {
- return { error: "MODULE_NOT_FOUND", completed: false, message: "Module not found." };
- }
- const { data: lessons, error: lessonsError } = await supabase
- .from("academy_lessons")
- .select("id")
- .eq("module_id", academyModule.id)
- .eq("is_published", true);
- if (lessonsError) throw new Error(lessonsError.message);
- const timestamp = new Date().toISOString();
- if ((lessons ?? []).length > 0) {
- const { error: progressError } = await supabase
- .from("academy_learning_progress")
- .upsert(
-  (lessons ?? []).map((lesson) => ({
-  user_id: userId,
-  course_id: academyCourse.id,
-  lesson_id: lesson.id,
-  completion_status: "completed",
-  completed_at: timestamp,
-  updated_at: timestamp,
-  })),
-  { onConflict: "user_id,lesson_id" },
- );
- if (progressError) throw new Error(progressError.message);
- }
- return { completed: true, awardedBadges: [], certificateNumber: null };
- }
+  if (academyCourse) {
+    const { data: academyModule } = await supabase
+      .from("academy_modules")
+      .select("id")
+      .eq("course_id", academyCourse.id)
+      .eq("slug", data.moduleSlug)
+      .maybeSingle();
+    if (!academyModule) {
+      return { error: "MODULE_NOT_FOUND", completed: false, message: "Module not found." };
+    }
+
+    // Verify module quiz passing requirement before completing module
+    const { supabaseAdmin: adminClient } = await import("@/integrations/supabase/client.server");
+    const { data: modQuizzes } = await adminClient
+      .from("academy_quizzes")
+      .select("id, passing_score")
+      .eq("module_id", academyModule.id)
+      .eq("is_published", true);
+
+    if (modQuizzes && modQuizzes.length > 0) {
+      const quizIds = modQuizzes.map((q) => q.id);
+      const { data: attempts } = await adminClient
+        .from("academy_quiz_attempts")
+        .select("quiz_id, passed, score")
+        .eq("user_id", userId)
+        .in("quiz_id", quizIds);
+
+      const passedQuizIds = new Set(
+        (attempts ?? [])
+          .filter((a) => {
+            const quizCfg = modQuizzes.find((q) => q.id === a.quiz_id);
+            const minScore = quizCfg?.passing_score ?? 70;
+            return a.passed || (a.score ?? 0) >= minScore;
+          })
+          .map((a) => a.quiz_id),
+      );
+
+      if (passedQuizIds.size < modQuizzes.length) {
+        return {
+          error: "QUIZ_REQUIRED",
+          completed: false,
+          message: `You must pass all required module knowledge checks before completing this module (${passedQuizIds.size} of ${modQuizzes.length} passed).`,
+        };
+      }
+    }
+
+    const { data: lessons, error: lessonsError } = await supabase
+      .from("academy_lessons")
+      .select("id")
+      .eq("module_id", academyModule.id)
+      .eq("is_published", true);
+    if (lessonsError) throw new Error(lessonsError.message);
+    const timestamp = new Date().toISOString();
+    if ((lessons ?? []).length > 0) {
+      const { error: progressError } = await supabase
+        .from("academy_learning_progress")
+        .upsert(
+          (lessons ?? []).map((lesson) => ({
+            user_id: userId,
+            course_id: academyCourse.id,
+            lesson_id: lesson.id,
+            completion_status: "completed",
+            completed_at: timestamp,
+            updated_at: timestamp,
+          })),
+          { onConflict: "user_id,lesson_id" },
+        );
+      if (progressError) throw new Error(progressError.message);
+    }
+
+    let certificateNumber: string | null = null;
+    try {
+      const { evaluateAndIssueCertificateInternal } = await import("@/lib/certificate.functions");
+      const certRes = await evaluateAndIssueCertificateInternal({
+        userId,
+        courseSlug: data.courseSlug,
+      });
+      if (certRes?.certificateNumber) {
+        certificateNumber = certRes.certificateNumber;
+      }
+    } catch (certErr) {
+      console.warn("[completeModule] Academy auto-certificate check warning:", certErr);
+    }
+
+    return { completed: true, awardedBadges: [], certificateNumber };
+  }
 
  // Import admin client lazily (server-only)
  let supabaseAdmin: any;

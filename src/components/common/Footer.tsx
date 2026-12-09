@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Github, Mail } from "lucide-react";
+import { WolfWatermark } from "@/components/common/WolfWatermark";
 
 const nisqLogoUrl = "/assets/nisq-logo.webp";
 
@@ -54,8 +55,9 @@ function Column({ title, links }: { title: string; links: FooterLink[] }) {
 
 export function Footer() {
   return (
-    <footer className="bg-nisq-offwhite border-t border-nisq-border pb-6 md:pb-0">
-      <div className="container-nv py-14 md:py-16">
+    <footer className="relative overflow-hidden bg-nisq-offwhite border-t border-nisq-border pb-6 md:pb-0">
+      <WolfWatermark position="bottom-right" size="footer" />
+      <div className="relative z-10 container-nv py-14 md:py-16">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Link to="/" className="inline-flex items-center gap-3" aria-label="NISQ Vanguard home">

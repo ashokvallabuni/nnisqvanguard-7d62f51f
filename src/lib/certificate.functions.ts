@@ -88,7 +88,249 @@ async function doEvaluateAndIssueCertificateInternal({
   const verifiedEmail = profile.email;
   const recipientName = profile.full_name?.trim() || "Verified Security Specialist";
 
-  // 2. Fetch Course & canonical requirements
+  // 2. Resolve course across BOTH AI & Emerging (academy_courses) and Cybersecurity (courses)
+  const { data: academyCourse } = await supabaseAdmin
+    .from("academy_courses")
+    .select("id, title, slug, level")
+    .eq("slug", courseSlug)
+    .eq("is_published", true)
+    .eq("is_available", true)
+    .maybeSingle();
+
+  if (academyCourse) {
+    // ── AI & Emerging Technologies Academy Course Eligibility ───────────────
+    const { data: acModules } = await supabaseAdmin
+      .from("academy_modules")
+      .select("id, slug, title")
+      .eq("course_id", academyCourse.id);
+
+    if (!acModules || acModules.length === 0) {
+      return { error: "NO_MODULES_CONFIGURED", certificateNumber: null };
+    }
+
+    const acModuleIds = acModules.map((m) => m.id);
+
+    // Verify all published lessons in the course are completed
+    const { data: acLessons } = await supabaseAdmin
+      .from("academy_lessons")
+      .select("id, module_id")
+      .in("module_id", acModuleIds)
+      .eq("is_published", true);
+
+    const totalLessons = acLessons?.length || 0;
+    const lessonIds = (acLessons || []).map((l) => l.id);
+
+    let completedLessonCount = 0;
+    if (totalLessons > 0) {
+      const { count } = await supabaseAdmin
+        .from("academy_learning_progress")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("completion_status", "completed")
+        .in("lesson_id", lessonIds);
+      completedLessonCount = count ?? 0;
+    }
+
+    if (totalLessons > 0 && completedLessonCount < totalLessons) {
+      await supabaseAdmin.from("certificate_audit_logs").insert({
+        user_id: userId,
+        actor_id: userId,
+        event_type: "COMPLETION_REJECTED_MODULES_INCOMPLETE",
+        details: {
+          courseSlug,
+          completed: completedLessonCount,
+          required: totalLessons,
+          division: "ai",
+        },
+      });
+      return {
+        error: "REQUIREMENTS_NOT_MET",
+        certificateNumber: null,
+        detail: `Completed ${completedLessonCount} of ${totalLessons} required lessons.`,
+      };
+    }
+
+    // Verify all published module quizzes are passed
+    const { data: acQuizzes } = await supabaseAdmin
+      .from("academy_quizzes")
+      .select("id, module_id, passing_score")
+      .in("module_id", acModuleIds)
+      .eq("is_published", true);
+
+    let finalScore = 100;
+    if (acQuizzes && acQuizzes.length > 0) {
+      const quizIds = acQuizzes.map((q) => q.id);
+      const { data: attempts } = await supabaseAdmin
+        .from("academy_quiz_attempts")
+        .select("quiz_id, passed, score")
+        .eq("user_id", userId)
+        .in("quiz_id", quizIds);
+
+      const bestByQuiz = new Map<string, number>();
+      const passedQuizIds = new Set<string>();
+      for (const a of attempts || []) {
+        const cfg = acQuizzes.find((q) => q.id === a.quiz_id);
+        const minScore = cfg?.passing_score ?? 70;
+        const sc = a.score ?? 0;
+        bestByQuiz.set(a.quiz_id, Math.max(bestByQuiz.get(a.quiz_id) ?? 0, sc));
+        if (a.passed || sc >= minScore) {
+          passedQuizIds.add(a.quiz_id);
+        }
+      }
+
+      if (passedQuizIds.size < acQuizzes.length) {
+        await supabaseAdmin.from("certificate_audit_logs").insert({
+          user_id: userId,
+          actor_id: userId,
+          event_type: "COMPLETION_REJECTED_QUIZZES_FAILED",
+          details: {
+            courseSlug,
+            passedQuizzes: passedQuizIds.size,
+            requiredQuizzes: acQuizzes.length,
+            division: "ai",
+          },
+        });
+        return {
+          error: "ASSESSMENT_NOT_PASSED",
+          certificateNumber: null,
+          detail: `Passed ${passedQuizIds.size} of ${acQuizzes.length} required assessments.`,
+        };
+      }
+
+      const scores = Array.from(bestByQuiz.values());
+      if (scores.length > 0) {
+        finalScore = Math.min(
+          100,
+          Math.round(scores.reduce((acc, s) => acc + s, 0) / scores.length),
+        );
+      }
+    }
+
+    // Idempotency check for AI Academy course (certificates.course_id is null for academy_courses)
+    const { data: existingAcCert } = await supabaseAdmin
+      .from("certificates")
+      .select("id, certificate_number, pdf_path, issued_at")
+      .eq("user_id", userId)
+      .eq("course_title", academyCourse.title)
+      .maybeSingle();
+
+    if (existingAcCert) {
+      return {
+        certificateNumber: existingAcCert.certificate_number,
+        alreadyIssued: true,
+        issuedAt: existingAcCert.issued_at,
+      };
+    }
+
+    const prefix = academyCourse.slug.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    const year = new Date().getFullYear();
+    const entropy = crypto.randomBytes(4).toString("hex").toUpperCase();
+    const certNumber = `NISQ-CERT-${prefix}-${year}-${entropy}`;
+    const verificationToken = crypto.randomUUID();
+    const verificationCode = verificationToken.split("-")[0].toUpperCase();
+    const baseUrl = process.env.SITE_URL || "https://nisqvanguard.in";
+    const verificationUrl = `${baseUrl}/verify-certificate/${certNumber}`;
+
+    const pdfBytes = await generateCertificatePdf({
+      certificateNumber: certNumber,
+      verificationCode,
+      recipientName,
+      courseTitle: academyCourse.title,
+      categoryOrTrack: `AI & Emerging Technologies • ${academyCourse.level || "Academy"}`,
+      completionDate: new Date().toISOString(),
+      finalScore,
+      verificationUrl,
+    });
+
+    const pdfBuffer = Buffer.from(pdfBytes);
+    const pdfSha256 = crypto.createHash("sha256").update(pdfBuffer).digest("hex");
+    const pdfStoragePath = `${userId}/${certNumber}.pdf`;
+
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from("certificates")
+      .upload(pdfStoragePath, pdfBuffer, {
+        contentType: "application/pdf",
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.error("[Certificate Storage Upload Error]", uploadError);
+    }
+
+    const { data: newCert, error: certInsertError } = await supabaseAdmin
+      .from("certificates")
+      .insert({
+        user_id: userId,
+        course_id: null,
+        certificate_number: certNumber,
+        recipient_name: recipientName,
+        course_title: academyCourse.title,
+        final_score: finalScore,
+        pdf_path: pdfStoragePath,
+        pdf_sha256: pdfSha256,
+        verification_token: verificationToken,
+        blockchain_status: "NOT_CONFIGURED",
+        email_status: "PENDING",
+      })
+      .select("id")
+      .single();
+
+    if (certInsertError || !newCert) {
+      console.error("[Academy Certificate Insert Failed]", certInsertError);
+      return { error: "CERTIFICATE_INSERT_FAILED", certificateNumber: null };
+    }
+
+    if (verifiedEmail) {
+      const { data: jobRow } = await supabaseAdmin
+        .from("certificate_email_jobs")
+        .upsert(
+          {
+            certificate_id: newCert.id,
+            user_id: userId,
+            recipient_email: verifiedEmail,
+            recipient_name: recipientName,
+            course_title: academyCourse.title,
+            delivery_status: "PENDING",
+            attempts: 0,
+          },
+          { onConflict: "certificate_id" },
+        )
+        .select("id")
+        .single();
+      try {
+        if (jobRow?.id) {
+          await retryCertificateEmailJob({ jobId: jobRow.id });
+        }
+      } catch (emailErr) {
+        console.error("[Academy Certificate Email Error]", emailErr);
+      }
+    }
+
+    await supabaseAdmin.from("certificate_audit_logs").insert({
+      certificate_id: newCert.id,
+      user_id: userId,
+      actor_id: userId,
+      event_type: "CERTIFICATE_ISSUED",
+      details: {
+        certificateNumber: certNumber,
+        courseSlug: academyCourse.slug,
+        division: "ai",
+        finalScore,
+        pdfSha256,
+      },
+    });
+
+    return {
+      certificateNumber: certNumber,
+      alreadyIssued: false,
+      issuedAt: new Date().toISOString(),
+      finalScore,
+      pdfSha256,
+      verificationUrl,
+    };
+  }
+
+  // 2b. Fetch Legacy Cybersecurity Course & canonical requirements
   const { data: course } = await supabaseAdmin
     .from("courses")
     .select("id, title, slug, level, tier, is_test")
@@ -216,11 +458,13 @@ async function doEvaluateAndIssueCertificateInternal({
   const verificationUrl = `${baseUrl}/verify-certificate/${certNumber}`;
 
   // 8. Generate Professional Landscape A4 PDF & Calculate SHA-256
+  const verificationCode = verificationToken.split("-")[0].toUpperCase();
   const pdfBytes = await generateCertificatePdf({
     certificateNumber: certNumber,
+    verificationCode,
     recipientName,
     courseTitle: course.title,
-    categoryOrTrack: course.level || "Academy Certification",
+    categoryOrTrack: `Cybersecurity & Defence • ${course.level || "Academy"}`,
     completionDate: new Date().toISOString(),
     finalScore,
     verificationUrl,
@@ -505,7 +749,143 @@ export const getCourseCertificateStatus = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. Fetch course
+    // 1. Check AI & Emerging Technologies academy_courses first
+    const { data: academyCourse } = await supabaseAdmin
+      .from("academy_courses")
+      .select("id, slug, title")
+      .eq("slug", data.courseSlug)
+      .eq("is_published", true)
+      .eq("is_available", true)
+      .maybeSingle();
+
+    if (academyCourse) {
+      const { data: cert } = await supabaseAdmin
+        .from("certificates")
+        .select(
+          "id, certificate_number, issued_at, final_score, blockchain_status, blockchain_tx_hash, revoked, revoked_reason",
+        )
+        .eq("user_id", userId)
+        .eq("course_title", academyCourse.title)
+        .maybeSingle();
+
+      if (cert) {
+        if (cert.revoked) {
+          return {
+            status: "REVOKED" as const,
+            certificateNumber: cert.certificate_number,
+            revokedReason: cert.revoked_reason,
+            message: "Certificate has been revoked by administration.",
+          };
+        }
+        return {
+          status: "ISSUED" as const,
+          certificateNumber: cert.certificate_number,
+          finalScore: cert.final_score,
+          issuedAt: cert.issued_at,
+          blockchainStatus: cert.blockchain_status || "NOT_CONFIGURED",
+          blockchainTxHash: cert.blockchain_tx_hash,
+          verificationUrl: `/verify-certificate/${cert.certificate_number}`,
+          message: "Certificate issued and available for download.",
+        };
+      }
+
+      const { data: acModules } = await supabaseAdmin
+        .from("academy_modules")
+        .select("id")
+        .eq("course_id", academyCourse.id);
+      const acModuleIds = (acModules || []).map((m) => m.id);
+      if (acModuleIds.length === 0) {
+        return {
+          status: "NOT_COMPLETE" as const,
+          canClaim: false,
+          missingReason: "No modules configured for this course.",
+          message: "No modules configured for this course.",
+        };
+      }
+
+      const { data: acLessons } = await supabaseAdmin
+        .from("academy_lessons")
+        .select("id")
+        .in("module_id", acModuleIds)
+        .eq("is_published", true);
+      const totalLessons = acLessons?.length || 0;
+      const lessonIds = (acLessons || []).map((l) => l.id);
+
+      let completedLessons = 0;
+      if (totalLessons > 0) {
+        const { count } = await supabaseAdmin
+          .from("academy_learning_progress")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("completion_status", "completed")
+          .in("lesson_id", lessonIds);
+        completedLessons = count ?? 0;
+      }
+      const isLessonsComplete = totalLessons === 0 || completedLessons >= totalLessons;
+
+      const { data: acQuizzes } = await supabaseAdmin
+        .from("academy_quizzes")
+        .select("id, passing_score")
+        .in("module_id", acModuleIds)
+        .eq("is_published", true);
+      const totalQuizzes = acQuizzes?.length || 0;
+      let passedQuizzesCount = 0;
+      let isQuizzesComplete = true;
+
+      if (acQuizzes && totalQuizzes > 0) {
+        const { data: attempts } = await supabaseAdmin
+          .from("academy_quiz_attempts")
+          .select("quiz_id, passed, score")
+          .eq("user_id", userId)
+          .in(
+            "quiz_id",
+            acQuizzes.map((q) => q.id),
+          );
+        const passedIds = new Set(
+          (attempts || [])
+            .filter((a) => {
+              const cfg = acQuizzes.find((q) => q.id === a.quiz_id);
+              return a.passed || (a.score ?? 0) >= (cfg?.passing_score ?? 70);
+            })
+            .map((a) => a.quiz_id),
+        );
+        passedQuizzesCount = passedIds.size;
+        isQuizzesComplete = passedQuizzesCount >= totalQuizzes;
+      }
+
+      if (isLessonsComplete && isQuizzesComplete) {
+        return {
+          status: "READY_TO_CLAIM" as const,
+          canClaim: true,
+          completedModules: completedLessons,
+          totalModules: totalLessons,
+          passedQuizzes: passedQuizzesCount,
+          totalQuizzes,
+          message: "All course requirements met! Click below to claim your certificate.",
+        };
+      }
+
+      const missingParts: string[] = [];
+      if (!isLessonsComplete) {
+        missingParts.push(`${completedLessons} of ${totalLessons} lessons done`);
+      }
+      if (!isQuizzesComplete) {
+        missingParts.push(`${passedQuizzesCount} of ${totalQuizzes} quizzes passed`);
+      }
+      const missingReason = missingParts.join(", ");
+      return {
+        status: "NOT_COMPLETE" as const,
+        canClaim: false,
+        completedModules: completedLessons,
+        totalModules: totalLessons,
+        passedQuizzes: passedQuizzesCount,
+        totalQuizzes,
+        missingReason,
+        message: missingReason,
+      };
+    }
+
+    // 1b. Fetch legacy course
     const { data: course } = await supabaseAdmin
       .from("courses")
       .select("id, slug, title, is_test")

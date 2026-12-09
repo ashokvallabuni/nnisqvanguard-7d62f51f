@@ -5,6 +5,7 @@ import path from "path";
 
 export interface CertificateData {
   certificateNumber: string;
+  verificationCode?: string;
   recipientName: string;
   courseTitle: string;
   categoryOrTrack?: string;
@@ -20,96 +21,122 @@ export async function generateCertificatePdf(data: CertificateData): Promise<Uin
 
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(`NISQ Vanguard Certificate - ${data.certificateNumber}`);
-  pdfDoc.setAuthor("NISQ Vanguard - Defence Technologies");
+  pdfDoc.setAuthor("NISQ Vanguard — Defence Technologies");
   pdfDoc.setSubject(`Course Completion Certificate: ${data.courseTitle}`);
-  pdfDoc.setKeywords(["cybersecurity", "certificate", "nisq vanguard", "defence technologies"]);
+  pdfDoc.setKeywords(["nisq vanguard", "defence technologies", "academy", "certificate", "verified"]);
 
   const page = pdfDoc.addPage([width, height]);
 
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const helveticaOblique = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+  const timesBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const timesItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
 
-  // Palette: Dark navy #050b14, Electric Blue #0a7cff, Cyan #00e5ff, White #ffffff, Muted #94a3b8
-  const cNavy = rgb(5 / 255, 11 / 255, 20 / 255);
-  const cNavyCard = rgb(10 / 255, 20 / 255, 36 / 255);
-  const cElectricBlue = rgb(10 / 255, 124 / 255, 255 / 255);
-  const cCyan = rgb(0 / 255, 229 / 255, 255 / 255);
-  const cWhite = rgb(1, 1, 1);
-  const cMuted = rgb(148 / 255, 163 / 255, 184 / 255);
+  // Corporate Light-First Enterprise Palette (Warm White, Deep Navy, Steel Blue, Slate)
+  const cWarmWhite = rgb(252 / 255, 253 / 255, 255 / 255); // #FCFDFF
+  const cPureWhite = rgb(1, 1, 1); // #FFFFFF
+  const cNavy = rgb(30 / 255, 58 / 255, 95 / 255); // #1E3A5F
+  const cDeepNavy = rgb(21 / 255, 44 / 255, 74 / 255); // #152C4A
+  const cSteelBlue = rgb(43 / 255, 91 / 255, 132 / 255); // #2B5B84
+  const cIceBlue = rgb(239 / 255, 246 / 255, 255 / 255); // #EFF6FF
+  const cInk = rgb(15 / 255, 23 / 255, 42 / 255); // #0F172A
+  const cMuted = rgb(71 / 255, 85 / 255, 105 / 255); // #475569
+  const cBorder = rgb(203 / 255, 213 / 255, 225 / 255); // #CBD5E1
 
-  // 1. Fill Deep Navy Background
+  // 1. Warm-White Page Background
   page.drawRectangle({
     x: 0,
     y: 0,
     width,
     height,
-    color: cNavy,
+    color: cWarmWhite,
   });
 
-  // Inner card container
+  // Top & Bottom Navy Executive Accent Bars
+  page.drawRectangle({ x: 0, y: height - 10, width, height: 10, color: cNavy });
+  page.drawRectangle({ x: 0, y: 0, width, height: 10, color: cNavy });
+
+  // Outer Frame Card (Pure White with Deep Navy Border)
   page.drawRectangle({
-    x: 20,
-    y: 20,
-    width: width - 40,
-    height: height - 40,
-    color: cNavyCard,
-    borderColor: cElectricBlue,
-    borderWidth: 1.5,
+    x: 24,
+    y: 24,
+    width: width - 48,
+    height: height - 48,
+    color: cPureWhite,
+    borderColor: cNavy,
+    borderWidth: 2,
   });
 
-  // Subtle interior cyan border
+  // Inner Refined Double Border
   page.drawRectangle({
-    x: 28,
-    y: 28,
-    width: width - 56,
-    height: height - 56,
-    borderColor: cCyan,
-    borderWidth: 0.5,
-    borderOpacity: 0.35,
+    x: 34,
+    y: 34,
+    width: width - 68,
+    height: height - 68,
+    borderColor: cBorder,
+    borderWidth: 1,
   });
 
-  // Technical corner brackets
-  const cornerLen = 22;
+  // Subtle Navy Corner Brackets
+  const cornerLen = 18;
   const corners = [
-    { x: 34, y: 34, dx: 1, dy: 1 },
-    { x: width - 34, y: 34, dx: -1, dy: 1 },
-    { x: 34, y: height - 34, dx: 1, dy: -1 },
-    { x: width - 34, y: height - 34, dx: -1, dy: -1 },
+    { x: 42, y: 42, dx: 1, dy: 1 },
+    { x: width - 42, y: 42, dx: -1, dy: 1 },
+    { x: 42, y: height - 42, dx: 1, dy: -1 },
+    { x: width - 42, y: height - 42, dx: -1, dy: -1 },
   ];
   for (const c of corners) {
     page.drawLine({
       start: { x: c.x, y: c.y },
       end: { x: c.x + c.dx * cornerLen, y: c.y },
       thickness: 1.5,
-      color: cCyan,
+      color: cNavy,
     });
     page.drawLine({
       start: { x: c.x, y: c.y },
       end: { x: c.x, y: c.y + c.dy * cornerLen },
       thickness: 1.5,
-      color: cCyan,
+      color: cNavy,
     });
   }
 
-  // 2. Try Embed Official Logo
+  // 2. Embed Official NISQ Vanguard Wolf-and-Shield Logo (Watermark + Header Crest, aspect-ratio preserved)
+  let logoImage: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
   try {
-    const logoPath = path.resolve(process.cwd(), "public", "assets", "nisq-logo.png");
-    if (fs.existsSync(logoPath)) {
+    const logoCandidates = [
+      path.resolve(process.cwd(), "public", "assets", "nisq-logo.png"),
+      path.resolve(process.cwd(), ".vercel", "output", "static", "assets", "nisq-logo.png"),
+    ];
+    const logoPath = logoCandidates.find((p) => fs.existsSync(p));
+    if (logoPath) {
       const logoBytes = fs.readFileSync(logoPath);
-      const logoImage = await pdfDoc.embedPng(logoBytes);
+      logoImage = await pdfDoc.embedPng(logoBytes);
+
+      // Subtle low-opacity centered background watermark preserving original aspect ratio
+      const wmDims = logoImage.scaleToFit(320, 320);
       page.drawImage(logoImage, {
-        x: width / 2 - 30,
-        y: height - 105,
-        width: 60,
-        height: 60,
+        x: (width - wmDims.width) / 2,
+        y: (height - wmDims.height) / 2 - 10,
+        width: wmDims.width,
+        height: wmDims.height,
+        opacity: 0.055,
+      });
+
+      // Crisp top-center brand crest preserving original aspect ratio
+      const headerDims = logoImage.scaleToFit(56, 56);
+      page.drawImage(logoImage, {
+        x: (width - headerDims.width) / 2,
+        y: height - 106,
+        width: headerDims.width,
+        height: headerDims.height,
       });
     }
   } catch {
-    // Non-fatal fallback
+    // Non-fatal fallback if logo asset cannot be read in serverless runtime
   }
 
-  // Helper for centering text
+  // Helper for centered text
   const drawCentered = (text: string, y: number, font: any, size: number, color: any) => {
     const textWidth = font.widthOfTextAtSize(text, size);
     page.drawText(text, {
@@ -121,39 +148,56 @@ export async function generateCertificatePdf(data: CertificateData): Promise<Uin
     });
   };
 
-  // 3. Header Titles
-  drawCentered("NISQ VANGUARD — DEFENCE TECHNOLOGIES", height - 120, helveticaBold, 12, cElectricBlue);
-  drawCentered("CYBER ACADEMY • VERIFIED CREDENTIAL", height - 134, helveticaOblique, 8.5, cMuted);
+  // 3. Institutional Header
+  drawCentered(
+    "NISQ VANGUARD — DEFENCE TECHNOLOGIES",
+    height - 124,
+    helveticaBold,
+    11.5,
+    cNavy,
+  );
+  drawCentered(
+    "ACADEMY  •  OFFICIAL VERIFIED CREDENTIAL",
+    height - 139,
+    helvetica,
+    8.5,
+    cSteelBlue,
+  );
 
-  // Divider line
+  // Header Divider Rule
   page.drawLine({
-    start: { x: 80, y: height - 146 },
-    end: { x: width - 80, y: height - 146 },
-    thickness: 0.8,
-    color: cElectricBlue,
+    start: { x: 110, y: height - 152 },
+    end: { x: width - 110, y: height - 152 },
+    thickness: 0.9,
+    color: cBorder,
   });
 
-  // 4. Main Certificate Text
-  drawCentered("CERTIFICATE OF COMPLETION", height - 180, helveticaBold, 26, cWhite);
-  drawCentered("This is officially awarded to", height - 212, helvetica, 11, cMuted);
+  // 4. Main Certificate Title & Recipient
+  drawCentered("CERTIFICATE OF COMPLETION", height - 190, timesBold, 28, cDeepNavy);
+  drawCentered("This certifies that", height - 218, timesItalic, 12.5, cMuted);
 
-  // Recipient Display Name
-  drawCentered(data.recipientName, height - 250, helveticaBold, 24, cCyan);
+  // Recipient Display Name (prominent, crisp Navy)
+  const displayName = data.recipientName.trim() || "Verified Learner";
+  drawCentered(displayName, height - 256, helveticaBold, 24, cInk);
 
-  // Underline for recipient
-  const nameWidth = helveticaBold.widthOfTextAtSize(data.recipientName, 24);
+  const nameWidth = Math.min(helveticaBold.widthOfTextAtSize(displayName, 24), 460);
   page.drawLine({
-    start: { x: (width - nameWidth) / 2 - 15, y: height - 258 },
-    end: { x: (width + nameWidth) / 2 + 15, y: height - 258 },
-    thickness: 1,
-    color: cCyan,
-    opacity: 0.7,
+    start: { x: (width - nameWidth) / 2 - 24, y: height - 266 },
+    end: { x: (width + nameWidth) / 2 + 24, y: height - 266 },
+    thickness: 1.2,
+    color: cNavy,
   });
 
-  drawCentered("for successfully demonstrating mastery and fulfilling all practical requirements in", height - 284, helvetica, 11, cMuted);
+  drawCentered(
+    "has successfully completed all required modules, practical exercises, and verified assessments in",
+    height - 290,
+    helvetica,
+    10.5,
+    cMuted,
+  );
 
-  // Course Title (multi-line handling if title is long)
-  const maxChars = 55;
+  // Course Title (word-wrapped cleanly across up to 2 lines)
+  const maxChars = 54;
   if (data.courseTitle.length > maxChars) {
     const words = data.courseTitle.split(" ");
     let line1 = "";
@@ -165,96 +209,163 @@ export async function generateCertificatePdf(data: CertificateData): Promise<Uin
         line2 = (line2 + " " + w).trim();
       }
     }
-    drawCentered(line1, height - 316, helveticaBold, 17, cWhite);
-    drawCentered(line2, height - 338, helveticaBold, 17, cWhite);
+    drawCentered(line1, height - 322, helveticaBold, 17, cDeepNavy);
+    drawCentered(line2, height - 344, helveticaBold, 17, cDeepNavy);
   } else {
-    drawCentered(data.courseTitle, height - 322, helveticaBold, 18, cWhite);
+    drawCentered(data.courseTitle, height - 328, helveticaBold, 18.5, cDeepNavy);
   }
 
+  // Category / Track Pill
   if (data.categoryOrTrack) {
-    drawCentered(`[ ${data.categoryOrTrack.toUpperCase()} ]`, height - 355, helveticaBold, 8.5, cElectricBlue);
+    const trackLabel = data.categoryOrTrack.toUpperCase();
+    const trackW = helveticaBold.widthOfTextAtSize(trackLabel, 8.5);
+    const pillW = trackW + 24;
+    page.drawRectangle({
+      x: (width - pillW) / 2,
+      y: height - 371,
+      width: pillW,
+      height: 18,
+      color: cIceBlue,
+      borderColor: cBorder,
+      borderWidth: 0.75,
+    });
+    drawCentered(trackLabel, height - 365, helveticaBold, 8.5, cNavy);
   }
 
-  // 5. Embed QR Code for Public Verification
-  try {
-    const qrDataUrl = await QRCode.toDataURL(data.verificationUrl, {
-      errorCorrectionLevel: "M",
-      margin: 1,
-      width: 140,
-      color: {
-        dark: "#0a7cff",
-        light: "#050b14",
-      },
-    });
-    const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
-    const qrBuffer = Buffer.from(base64Data, "base64");
-    const qrImage = await pdfDoc.embedPng(qrBuffer);
-
-    page.drawImage(qrImage, {
-      x: width - 150,
-      y: 65,
-      width: 75,
-      height: 75,
-    });
-
-    const qrNote = "Scan to verify on-chain";
-    const qrNoteWidth = helvetica.widthOfTextAtSize(qrNote, 6.5);
-    page.drawText(qrNote, {
-      x: width - 150 + (75 - qrNoteWidth) / 2,
-      y: 54,
-      size: 6.5,
-      font: helvetica,
-      color: cMuted,
-    });
-  } catch {
-    // Non-fatal QR fallback
-  }
-
-  // Bottom separator
+  // Bottom Separator
   page.drawLine({
-    start: { x: 80, y: 155 },
-    end: { x: width - 80, y: 155 },
-    thickness: 0.8,
-    color: cElectricBlue,
+    start: { x: 68, y: 162 },
+    end: { x: width - 68, y: 162 },
+    thickness: 0.85,
+    color: cBorder,
   });
 
-  // 6. Meta Columns (Left: Dates, Center: Unique ID & Scores, Bottom: Issuer)
+  // 5. Left Column: Completion Date & Verified Score
   const formattedDate = new Date(data.completionDate).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric",
   });
 
-  // Left Column
-  page.drawText("DATE OF ISSUANCE", { x: 85, y: 135, size: 7.5, font: helveticaBold, color: cMuted });
-  page.drawText(formattedDate, { x: 85, y: 120, size: 10, font: helveticaBold, color: cWhite });
+  page.drawText("COMPLETION DATE", {
+    x: 72,
+    y: 138,
+    size: 7.5,
+    font: helveticaBold,
+    color: cMuted,
+  });
+  page.drawText(formattedDate, {
+    x: 72,
+    y: 123,
+    size: 10.5,
+    font: helveticaBold,
+    color: cInk,
+  });
 
   if (data.finalScore !== undefined && data.finalScore !== null) {
-    page.drawText("ASSESSMENT SCORE", { x: 85, y: 102, size: 7.5, font: helveticaBold, color: cMuted });
-    page.drawText(`${data.finalScore}% (DISTINCTION)`, { x: 85, y: 88, size: 9.5, font: helveticaBold, color: cCyan });
+    page.drawText("VERIFIED ASSESSMENT SCORE", {
+      x: 72,
+      y: 101,
+      size: 7.5,
+      font: helveticaBold,
+      color: cMuted,
+    });
+    page.drawText(`${data.finalScore}% (VERIFIED PASS)`, {
+      x: 72,
+      y: 86,
+      size: 9.5,
+      font: helveticaBold,
+      color: cNavy,
+    });
   }
 
-  // Center Column
-  const idLabel = "CERTIFICATE IDENTIFIER";
-  const idLabelWidth = helveticaBold.widthOfTextAtSize(idLabel, 7.5);
-  page.drawText(idLabel, { x: (width - idLabelWidth) / 2, y: 135, size: 7.5, font: helveticaBold, color: cMuted });
+  // 6. Center Column: Certificate ID, Verification Code & Authorized Issuer Area
+  const idLabel = "CERTIFICATE NUMBER";
+  const idLabelW = helveticaBold.widthOfTextAtSize(idLabel, 7.5);
+  page.drawText(idLabel, {
+    x: (width - idLabelW) / 2,
+    y: 138,
+    size: 7.5,
+    font: helveticaBold,
+    color: cMuted,
+  });
+  drawCentered(data.certificateNumber, 123, helveticaBold, 10, cNavy);
 
-  const idWidth = helvetica.widthOfTextAtSize(data.certificateNumber, 9.5);
-  page.drawText(data.certificateNumber, { x: (width - idWidth) / 2, y: 120, size: 9.5, font: helvetica, color: cElectricBlue });
+  if (data.verificationCode) {
+    const codeText = `Verification Code: ${data.verificationCode}`;
+    drawCentered(codeText, 108, helvetica, 8, cSteelBlue);
+  }
 
-  // Organization Issuer Signature Line
-  const issuerLine = "AUTHORIZED ISSUER: NISQ VANGUARD DEFENCE TECHNOLOGIES ACADEMY";
-  const issuerWidth = helveticaBold.widthOfTextAtSize(issuerLine, 8);
-  page.drawText(issuerLine, { x: (width - issuerWidth) / 2, y: 92, size: 8, font: helveticaBold, color: cWhite });
+  // Authorized Signature Block (clean institutional block, no fabricated signatures)
+  page.drawLine({
+    start: { x: width / 2 - 115, y: 84 },
+    end: { x: width / 2 + 115, y: 84 },
+    thickness: 0.8,
+    color: cNavy,
+  });
+  drawCentered(
+    "NISQ VANGUARD — DEFENCE TECHNOLOGIES ACADEMY",
+    71,
+    helveticaBold,
+    8,
+    cInk,
+  );
+  drawCentered(
+    "Authorized Credential Issuance & Verification Authority",
+    59,
+    helveticaOblique,
+    7.5,
+    cMuted,
+  );
 
-  const motto = "Secure Today. Defend Tomorrow. Empower Forever.";
-  const mottoWidth = helveticaOblique.widthOfTextAtSize(motto, 7.5);
-  page.drawText(motto, { x: (width - mottoWidth) / 2, y: 78, size: 7.5, font: helveticaOblique, color: cMuted });
+  // 7. Right Column: High-Contrast Verification QR Code
+  try {
+    const qrDataUrl = await QRCode.toDataURL(data.verificationUrl, {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 150,
+      color: {
+        dark: "#1E3A5F",
+        light: "#FFFFFF",
+      },
+    });
+    const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, "");
+    const qrBuffer = Buffer.from(base64Data, "base64");
+    const qrImage = await pdfDoc.embedPng(qrBuffer);
 
-  const verifyUrlText = `Public Verification URL: ${data.verificationUrl}`;
-  const verifyUrlWidth = helvetica.widthOfTextAtSize(verifyUrlText, 7);
-  page.drawText(verifyUrlText, { x: (width - verifyUrlWidth) / 2, y: 56, size: 7, font: helvetica, color: cElectricBlue });
+    page.drawRectangle({
+      x: width - 152,
+      y: 66,
+      width: 78,
+      height: 78,
+      color: cPureWhite,
+      borderColor: cBorder,
+      borderWidth: 0.75,
+    });
+
+    page.drawImage(qrImage, {
+      x: width - 149,
+      y: 69,
+      width: 72,
+      height: 72,
+    });
+
+    const qrNote = "Scan to verify";
+    const qrNoteWidth = helveticaBold.widthOfTextAtSize(qrNote, 7);
+    page.drawText(qrNote, {
+      x: width - 152 + (78 - qrNoteWidth) / 2,
+      y: 54,
+      size: 7,
+      font: helveticaBold,
+      color: cNavy,
+    });
+  } catch {
+    // Non-fatal QR fallback
+  }
+
+  // Footer Public Verification URL
+  const verifyUrlText = `Verify authenticity: ${data.verificationUrl}`;
+  drawCentered(verifyUrlText, 44, helvetica, 7, cSteelBlue);
 
   return await pdfDoc.save();
 }
-

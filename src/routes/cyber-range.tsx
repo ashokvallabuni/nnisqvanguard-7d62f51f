@@ -6,6 +6,7 @@ const nisqLogoUrl = "/assets/nisq-logo.webp";
 import { buttonVariants } from "@/components/ui/button";
 import { getCyberLabsCounts, type CyberLabsCounts } from "@/lib/cyber-labs";
 import { cn } from "@/lib/utils";
+import { WolfWatermark } from "@/components/common/WolfWatermark";
 
 export const Route = createFileRoute("/cyber-range")({
  head: () => ({
@@ -41,8 +42,8 @@ function CyberRangePage() {
 
  return (
  <main className="pt-16 min-h-screen">
- <section className="range-hero px-4 md:px-8 py-20">
- 
+ <section className="range-hero relative overflow-hidden px-4 md:px-8 py-20">
+ <WolfWatermark position="left" size="hero" />
  <div className="range-overlay" />
  <div className="relative max-w-6xl mx-auto min-h-[68vh] flex items-center justify-end">
  <div className="max-w-xl text-center lg:text-left">
