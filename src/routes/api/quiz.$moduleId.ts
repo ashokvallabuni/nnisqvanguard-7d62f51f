@@ -38,17 +38,16 @@ export const Route = createFileRoute("/api/quiz/$moduleId")({
  const quiz = Array.isArray(mod.quiz) ? (mod.quiz as unknown as QuizItem[]) : [];
  if (quiz.length === 0) return json({ error: "No quiz for this module" }, 400);
 
- const results = quiz.map((q, i) => {
- const chosen = parsed.answers[i];
- const correct = chosen === q.answer;
- return {
- question: q.question,
- chosen,
- correct_answer: q.answer,
- correct,
- explanation: q.explanation ?? null,
- };
- });
+          const results = quiz.map((q, i) => {
+            const chosen = parsed.answers[i];
+            const correct = chosen === q.answer;
+            return {
+              question: q.question,
+              chosen,
+              correct,
+              explanation: q.explanation ?? null,
+            };
+          });
  const correctCount = results.filter((r) => r.correct).length;
  const score = Math.round((correctCount / quiz.length) * 100);
  const passed = score >= 70;

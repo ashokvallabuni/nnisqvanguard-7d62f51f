@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { getAuth, json, rateLimit, clientKey } from "@/lib/api-helpers.server";
+import { verifyLegacyModuleQuizzesPassed } from "@/backend/repositories/progress.repository";
 
 const PostBody = z.object({
   module_id: z.string().uuid(),
@@ -62,6 +63,23 @@ export const Route = createFileRoute("/api/progress")({
           } catch {
             return json({ error: "Invalid progress request data." }, 400);
           }
+          if (body.completed === true) {
+            const gate = await verifyLegacyModuleQuizzesPassed({
+              db: ctx.supabase as any,
+              userId: ctx.userId,
+              moduleId: body.module_id,
+            });
+            if (!gate.ok) {
+              return json(
+                {
+                  error: "QUIZ_REQUIRED",
+                  message: `Pass required module assessments first (${gate.passedCount}/${gate.requiredCount}).`,
+                },
+                403,
+              );
+            }
+          }
+
           const patch = {
             user_id: ctx.userId,
             module_id: body.module_id,
