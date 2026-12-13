@@ -4,14 +4,28 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { completeModuleInputSchema } from "@/backend/validators/request.validators";
-import { completeCourseModuleService } from "@/backend/services/course-progress.service";
+import { completeLessonInputSchema, completeModuleInputSchema } from "@/backend/validators/request.validators";
+import {
+  completeAcademyLessonService,
+  completeCourseModuleService,
+} from "@/backend/services/course-progress.service";
 
 export const completeModule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) => completeModuleInputSchema.parse(value))
   .handler(async ({ data, context }) => {
     return await completeCourseModuleService({
+      userId: context.userId,
+      userSupabase: context.supabase as any,
+      input: data,
+    });
+  });
+
+export const completeAcademyLesson = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((value: unknown) => completeLessonInputSchema.parse(value))
+  .handler(async ({ data, context }) => {
+    return await completeAcademyLessonService({
       userId: context.userId,
       userSupabase: context.supabase as any,
       input: data,

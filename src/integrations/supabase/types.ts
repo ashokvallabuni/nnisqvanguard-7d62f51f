@@ -2465,6 +2465,45 @@ export type Database = {
  },
  ];
  };
+ user_course_access: {
+ Row: {
+ id: string;
+ email: string;
+ user_id: string | null;
+ grant_all_courses: boolean;
+ allowed_course_slugs: string[];
+ password_status: string;
+ password_set_at: string | null;
+ granted_by: string;
+ created_at: string;
+ updated_at: string;
+ };
+ Insert: {
+ id?: string;
+ email: string;
+ user_id?: string | null;
+ grant_all_courses?: boolean;
+ allowed_course_slugs?: string[];
+ password_status?: string;
+ password_set_at?: string | null;
+ granted_by?: string;
+ created_at?: string;
+ updated_at?: string;
+ };
+ Update: {
+ id?: string;
+ email?: string;
+ user_id?: string | null;
+ grant_all_courses?: boolean;
+ allowed_course_slugs?: string[];
+ password_status?: string;
+ password_set_at?: string | null;
+ granted_by?: string;
+ created_at?: string;
+ updated_at?: string;
+ };
+ Relationships: [];
+ };
  user_learning_paths: {
  Row: {
  completion_percentage: number;
@@ -2683,6 +2722,10 @@ export type Database = {
  revoked_at: string | null;
  verification_status: string;
  }[];
+ };
+ mark_my_password_created: {
+ Args: Record<string, never>;
+ Returns: undefined;
  };
  };
  Enums: {

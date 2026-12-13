@@ -31,3 +31,17 @@ export function isTestOrDemoCourse(
       courseSlug.trim().toLowerCase().startsWith(TEST_COURSE_SLUG_PREFIX),
   );
 }
+
+const ALL_COURSE_ROLE_TOKENS = new Set(["SUPER_ADMIN", "ADMIN", "INSTRUCTOR", "CLIENT"]);
+
+export function hasAllCourseAccessFromSignals(params: {
+  isAdmin?: boolean;
+  appMetadata?: Record<string, unknown> | null;
+  roles?: string[];
+  grantAllCourses?: boolean;
+}): boolean {
+  if (params.isAdmin) return true;
+  if (params.grantAllCourses) return true;
+  if (params.appMetadata?.all_course_access === true) return true;
+  return (params.roles ?? []).some((r) => ALL_COURSE_ROLE_TOKENS.has(r.toUpperCase()));
+}

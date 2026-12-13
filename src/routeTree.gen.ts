@@ -19,6 +19,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CaseStudiesRouteImport } from './routes/case-studies'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CreatePasswordRouteImport } from './routes/create-password'
 import { Route as CyberRangeRouteImport } from './routes/cyber-range'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -131,6 +132,11 @@ const CaseStudiesRoute = CaseStudiesRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreatePasswordRoute = CreatePasswordRouteImport.update({
+  id: '/create-password',
+  path: '/create-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CyberRangeRoute = CyberRangeRouteImport.update({
@@ -481,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/campus': typeof CampusRoute
   '/case-studies': typeof CaseStudiesRoute
   '/contact': typeof ContactRoute
+  '/create-password': typeof CreatePasswordRoute
   '/cyber-range': typeof CyberRangeRouteWithChildren
   '/events': typeof EventsRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -556,6 +563,7 @@ export interface FileRoutesByTo {
   '/campus': typeof CampusRoute
   '/case-studies': typeof CaseStudiesRoute
   '/contact': typeof ContactRoute
+  '/create-password': typeof CreatePasswordRoute
   '/cyber-range': typeof CyberRangeRouteWithChildren
   '/events': typeof EventsRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -632,6 +640,7 @@ export interface FileRoutesById {
   '/campus': typeof CampusRoute
   '/case-studies': typeof CaseStudiesRoute
   '/contact': typeof ContactRoute
+  '/create-password': typeof CreatePasswordRoute
   '/cyber-range': typeof CyberRangeRouteWithChildren
   '/events': typeof EventsRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -709,6 +718,7 @@ export interface FileRouteTypes {
     | '/campus'
     | '/case-studies'
     | '/contact'
+    | '/create-password'
     | '/cyber-range'
     | '/events'
     | '/forgot-password'
@@ -784,6 +794,7 @@ export interface FileRouteTypes {
     | '/campus'
     | '/case-studies'
     | '/contact'
+    | '/create-password'
     | '/cyber-range'
     | '/events'
     | '/forgot-password'
@@ -859,6 +870,7 @@ export interface FileRouteTypes {
     | '/campus'
     | '/case-studies'
     | '/contact'
+    | '/create-password'
     | '/cyber-range'
     | '/events'
     | '/forgot-password'
@@ -936,6 +948,7 @@ export interface RootRouteChildren {
   CampusRoute: typeof CampusRoute
   CaseStudiesRoute: typeof CaseStudiesRoute
   ContactRoute: typeof ContactRoute
+  CreatePasswordRoute: typeof CreatePasswordRoute
   CyberRangeRoute: typeof CyberRangeRouteWithChildren
   EventsRoute: typeof EventsRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -1042,6 +1055,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create-password': {
+      id: '/create-password'
+      path: '/create-password'
+      fullPath: '/create-password'
+      preLoaderRoute: typeof CreatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cyber-range': {
@@ -1642,6 +1662,7 @@ const rootRouteChildren: RootRouteChildren = {
   CampusRoute: CampusRoute,
   CaseStudiesRoute: CaseStudiesRoute,
   ContactRoute: ContactRoute,
+  CreatePasswordRoute: CreatePasswordRoute,
   CyberRangeRoute: CyberRangeRouteWithChildren,
   EventsRoute: EventsRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,

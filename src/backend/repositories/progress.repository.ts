@@ -1,6 +1,58 @@
 import type { TypedSupabaseClient } from "../clients/supabase.server";
 import { DEFAULT_PASSING_SCORE } from "@/shared/constants/academy.constants";
 
+export async function verifyAcademyQuizIdsPassed(params: {
+  db: TypedSupabaseClient;
+  userId: string;
+  quizzes: Array<{ id: string; passing_score: number | null }>;
+}): Promise<{ ok: boolean; passedCount: number; requiredCount: number }> {
+  const { db, userId, quizzes } = params;
+  if (!quizzes || quizzes.length === 0) {
+    return { ok: true, passedCount: 0, requiredCount: 0 };
+  }
+
+  const quizIds = quizzes.map((q) => q.id);
+  const [{ data: questions }, { data: attempts }] = await Promise.all([
+    db.from("academy_quiz_questions").select("id, quiz_id").in("quiz_id", quizIds),
+    db
+      .from("academy_quiz_attempts")
+      .select("quiz_id, passed, score, answers")
+      .eq("user_id", userId)
+      .in("quiz_id", quizIds),
+  ]);
+
+  const qCountByQuiz = new Map<string, number>();
+  for (const qq of questions ?? []) {
+    qCountByQuiz.set(qq.quiz_id, (qCountByQuiz.get(qq.quiz_id) ?? 0) + 1);
+  }
+
+  const passedQuestionIdsByQuiz = new Map<string, Set<string>>();
+  for (const a of attempts ?? []) {
+    if (!a.passed && (a.score ?? 0) < DEFAULT_PASSING_SCORE) continue;
+    const set = passedQuestionIdsByQuiz.get(a.quiz_id) ?? new Set<string>();
+    const qid = (a.answers as any)?.question_id;
+    set.add(typeof qid === "string" && qid ? qid : a.quiz_id);
+    passedQuestionIdsByQuiz.set(a.quiz_id, set);
+  }
+
+  let passedQuizCount = 0;
+  for (const cfg of quizzes) {
+    const totalQ = qCountByQuiz.get(cfg.id) ?? 1;
+    const passPct = cfg.passing_score ?? DEFAULT_PASSING_SCORE;
+    const requiredQ = Math.max(1, Math.ceil((totalQ * passPct) / 100));
+    const solvedQ = passedQuestionIdsByQuiz.get(cfg.id)?.size ?? 0;
+    if (solvedQ >= requiredQ) {
+      passedQuizCount++;
+    }
+  }
+
+  return {
+    ok: passedQuizCount >= quizzes.length,
+    passedCount: passedQuizCount,
+    requiredCount: quizzes.length,
+  };
+}
+
 export async function verifyAcademyModuleQuizzesPassed(params: {
   db: TypedSupabaseClient;
   userId: string;
@@ -13,31 +65,58 @@ export async function verifyAcademyModuleQuizzesPassed(params: {
     .eq("module_id", moduleId)
     .eq("is_published", true);
 
-  if (!modQuizzes || modQuizzes.length === 0) {
-    return { ok: true, passedCount: 0, requiredCount: 0 };
-  }
+  return verifyAcademyQuizIdsPassed({
+    db,
+    userId,
+    quizzes: modQuizzes ?? [],
+  });
+}
 
-  const quizIds = modQuizzes.map((q) => q.id);
-  const { data: attempts } = await db
-    .from("academy_quiz_attempts")
-    .select("quiz_id, passed, score")
-    .eq("user_id", userId)
-    .in("quiz_id", quizIds);
+export async function verifyAcademyLessonQuizzesPassed(params: {
+  db: TypedSupabaseClient;
+  userId: string;
+  moduleId: string;
+  lessonSlug: string;
+}): Promise<{ ok: boolean; passedCount: number; requiredCount: number }> {
+  const { db, userId, moduleId, lessonSlug } = params;
+  const { data: modQuizzes } = await db
+    .from("academy_quizzes")
+    .select("id, title, passing_score")
+    .eq("module_id", moduleId)
+    .eq("is_published", true);
 
-  const passedIds = new Set(
-    (attempts ?? [])
-      .filter((a) => {
-        const cfg = modQuizzes.find((q) => q.id === a.quiz_id);
-        return a.passed || (a.score ?? 0) >= (cfg?.passing_score ?? DEFAULT_PASSING_SCORE);
-      })
-      .map((a) => a.quiz_id),
+  const matching = (modQuizzes ?? []).filter((q) =>
+    q.title.startsWith(`[${lessonSlug}]`),
   );
+  const target = matching.length > 0 ? matching : (modQuizzes ?? []);
 
-  return {
-    ok: passedIds.size >= modQuizzes.length,
-    passedCount: passedIds.size,
-    requiredCount: modQuizzes.length,
-  };
+  return verifyAcademyQuizIdsPassed({
+    db,
+    userId,
+    quizzes: target,
+  });
+}
+
+export async function markAcademyLessonCompleted(params: {
+  db: TypedSupabaseClient;
+  userId: string;
+  courseId: string;
+  lessonId: string;
+}): Promise<void> {
+  const { db, userId, courseId, lessonId } = params;
+  const timestamp = new Date().toISOString();
+  const { error } = await db.from("academy_learning_progress").upsert(
+    {
+      user_id: userId,
+      course_id: courseId,
+      lesson_id: lessonId,
+      completion_status: "completed",
+      completed_at: timestamp,
+      updated_at: timestamp,
+    },
+    { onConflict: "user_id,lesson_id" },
+  );
+  if (error) throw new Error(error.message);
 }
 
 export async function verifyLegacyModuleQuizzesPassed(params: {

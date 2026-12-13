@@ -31,6 +31,8 @@ import {
     describeAccessError,
 } from "@/lib/course-accessibility";
 
+import { getAiDatasetForCourse } from "@/shared/constants/ai-datasets.constants";
+
 export const Route = createFileRoute("/learn/$slug")({
     head: ({ params }) => ({
         meta: [
@@ -65,10 +67,10 @@ export const Route = createFileRoute("/learn/$slug")({
 
 function CourseDetailPage() {
     const { slug } = Route.useParams();
-    const { user, isAdmin } = useAuth();
+    const { user, isAdmin, hasAllCourseAccess, allowedCourseSlugs } = useAuth();
 
     const { data: course, isLoading: courseLoading } = useQuery({
-        queryKey: ["course-detail", slug, user?.id ?? null, isAdmin],
+        queryKey: ["course-detail", slug, user?.id ?? null, isAdmin, hasAllCourseAccess],
         queryFn: async () => {
             // Preserve explicit Agentic AI access restriction for mslalith95@gmail.com
             if (
@@ -109,7 +111,14 @@ function CourseDetailPage() {
 
             // 1. Check centralized course accessibility predicate (server-side friendly)
             const accessResult = await isCourseAccessible(slug, {
-                user: { isAdmin, id: user?.id ?? null, role: null },
+                user: {
+                    isAdmin,
+                    id: user?.id ?? null,
+                    email: user?.email ?? null,
+                    hasAllCourseAccess,
+                    allowedCourseSlugs,
+                    role: null,
+                },
             });
 
             // 2. Check locked Coming Soon catalog first (canonical COMING SOON list)
@@ -183,18 +192,38 @@ function CourseDetailPage() {
                     .eq("course_id", course.id)
                     .order("display_order");
                 if (error) throw error;
-                return (data ?? []).map((module) => ({
-                    id: module.id,
-                    course_id: module.course_id,
-                    slug: module.slug,
-                    title: module.title,
-                    notes_md: module.description,
-                    difficulty: "Intermediate",
-                    duration_minutes: 30,
-                    tags: ["AI"],
-                    practice_labs: [],
-                    sort_order: module.display_order,
-                }));
+                const modIds = (data ?? []).map((m) => m.id);
+                const { data: lessonRows } = modIds.length
+                    ? await supabase
+                          .from("academy_lessons")
+                          .select("id,module_id,slug,title,estimated_minutes,display_order")
+                          .in("module_id", modIds)
+                          .eq("is_published", true)
+                          .order("display_order")
+                    : { data: [] as any[] };
+                const lessonsByMod = new Map<string, any[]>();
+                for (const l of lessonRows ?? []) {
+                    const arr = lessonsByMod.get(l.module_id) ?? [];
+                    arr.push(l);
+                    lessonsByMod.set(l.module_id, arr);
+                }
+                return (data ?? []).map((module) => {
+                    const mLessons = lessonsByMod.get(module.id) ?? [];
+                    const estMins = mLessons.reduce((acc, l) => acc + (l.estimated_minutes || 25), 0) || 50;
+                    return {
+                        id: module.id,
+                        course_id: module.course_id,
+                        slug: module.slug,
+                        title: module.title,
+                        notes_md: module.description,
+                        difficulty: course.level || "Intermediate",
+                        duration_minutes: estMins,
+                        tags: ["AI", `${mLessons.length} Lessons`],
+                        practice_labs: [],
+                        sort_order: module.display_order,
+                        lessons: mLessons,
+                    };
+                });
             }
 
             const { data } = await supabase
@@ -303,276 +332,294 @@ function CourseDetailPage() {
     const nextModule = modules?.find((m) => !completedModuleIds.has(m.id)) || modules?.[0];
     const courseLabs = course ? getLabsForCourse(course.id) : [];
 
- return (
- <div className="min-h-screen pb-16 overflow-x-clip">
- <div className="relative overflow-hidden">
- <WolfWatermark position="right" size="compact" />
- <div className="relative z-10">
- <PageHeader
- badge={course.level.toUpperCase()}
- badgeVariant="primary"
- title={course.title}
- subtitle={
- course.description ||
- "Master critical cybersecurity defense foundations with structured theory and live data analysis."
- }
- breadcrumbs={[
- { label: "Home", to: "/" },
- { label: "Academy", to: "/academy" },
- { label: course.title },
- ]}
- />
- </div>
- </div>
+    const aiDataset = course.isAcademy ? getAiDatasetForCourse(course.slug) : null;
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-                <div className="grid grid-cols-1 xl:grid-cols-4 gap-8 lg:gap-10">
-                    {/* Main Course Syllabus & Overview */}
-                    <div className="xl:col-span-3 space-y-8">
-                        {/* Overview Card */}
-                        <div className="nv-card space-y-5">
-                            {/* Topic Sticker Artwork */}
-                            <CourseSticker
-                                courseSlug={course.slug}
-                                courseId={course.id}
-                                title={course.title}
-                                className="w-full h-44 sm:h-64 rounded-xl border border-border shadow-xs"
-                                priority
-                            />
+    return (
+        <div className="min-h-screen pb-16 overflow-x-clip">
+            <div className="relative overflow-hidden">
+                <WolfWatermark position="right" size="compact" />
+                <div className="relative z-10">
+                    <PageHeader
+                        badge={course.level.toUpperCase()}
+                        badgeVariant="primary"
+                        title={course.title}
+                        subtitle={
+                            course.description ||
+                            "Master critical AI & cybersecurity engineering foundations with structured theory, verified benchmark datasets, and hands-on IVVAB LABS."
+                        }
+                        breadcrumbs={[
+                            { label: "Home", to: "/" },
+                            { label: "Academy", to: "/academy" },
+                            { label: course.title },
+                        ]}
+                    />
+                </div>
+            </div>
 
-                            {/* Mobile-First Primary CTA & Progress Bar */}
-                            {nextModule && (
-                                <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-primary/20 text-primary">
-                                                {progressPercent > 0 ? "In Progress" : "Ready to Start"}
-                                            </span>
-                                            <span className="text-xs font-mono text-muted-foreground">
-                                                {completedCount}/{totalModules} Modules ({progressPercent}%)
-                                            </span>
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+                    <div className="grid grid-cols-1 xl:grid-cols-4 gap-8 lg:gap-10">
+                        {/* Main Course Syllabus & Overview */}
+                        <div className="xl:col-span-3 space-y-8">
+                            {/* Overview Card */}
+                            <div className="nv-card space-y-5">
+                                {/* Topic Sticker Artwork */}
+                                <CourseSticker
+                                    courseSlug={course.slug}
+                                    courseId={course.id}
+                                    title={course.title}
+                                    className="w-full h-44 sm:h-64 rounded-xl border border-border shadow-xs"
+                                    priority
+                                />
+
+                                {/* Mobile-First Primary CTA & Progress Bar */}
+                                {nextModule && (
+                                    <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-primary/20 text-primary">
+                                                    {progressPercent > 0 ? "In Progress" : "Ready to Start"}
+                                                </span>
+                                                <span className="text-xs font-mono text-muted-foreground">
+                                                    {completedCount}/{totalModules} Modules ({progressPercent}%)
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                Next up: <span className="font-semibold text-foreground">{nextModule.title}</span>
+                                            </p>
                                         </div>
-                                        <p className="text-xs text-muted-foreground">
-                                            Next up: <span className="font-semibold text-foreground">{nextModule.title}</span>
-                                        </p>
-                                    </div>
-                                    <Link
-                                        to="/learn/$slug/$moduleSlug"
-                                        params={{ slug: course.slug, moduleSlug: nextModule.slug }}
-                                        className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:bg-primary/90 active:scale-[0.98] shadow-sm transition-all"
-                                    >
-                                        <Play className="w-4 h-4 fill-primary-foreground" />
-                                        <span>{progressPercent > 0 ? "RESUME COURSE" : "START LEARNING"}</span>
-                                    </Link>
-                                </div>
-                            )}
-
-                            {/* Persistent Course Certificate Action Bar */}
-                            <CertificateActionButton
-                                courseSlug={course.slug}
-                                courseTitle={course.title}
-                            />
-
-                            <h2 className="font-display font-bold text-xl text-foreground">
-                                Course Curriculum Overview
-                            </h2>
-                            <p className="text-sm text-muted-foreground leading-relaxed">
-                                This curriculum combines fundamental principles with telemetry logs and hands-on
-                                exercises. Each module ends with practical knowledge checks and references to
-                                isolated Cyber Labs.
-                            </p>
-
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-                                <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
-                                    <div className="text-[0.65rem] font-mono text-muted-foreground uppercase">
-                                        Duration
-                                    </div>
-                                    <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 mt-0.5">
-                                        <Clock className="w-4 h-4 text-primary" />
-                                        <span>~{Math.max(1, Math.round(totalDuration / 60))} Hours</span>
-                                    </div>
-                                </div>
-                                <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
-                                    <div className="text-[0.65rem] font-mono text-muted-foreground uppercase">
-                                        Structure
-                                    </div>
-                                    <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 mt-0.5">
-                                        <BookOpen className="w-4 h-4 text-accent" />
-                                        <span>{totalModules} Modules</span>
-                                    </div>
-                                </div>
-                                <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
-                                    <div className="text-[0.65rem] font-mono text-muted-foreground uppercase">
-                                        Practice
-                                    </div>
-                                    <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 mt-0.5">
-                                        <Terminal className="w-4 h-4 text-success" />
-                                        <span>Cyber Labs</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Modules List */}
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h3 className="font-display font-bold text-xl text-foreground flex items-center gap-2">
-                                    <Layers className="w-5 h-5 text-primary" />
-                                    <span>Syllabus Modules ({totalModules})</span>
-                                </h3>
-                                <span className="text-xs font-mono text-muted-foreground">
-                                    {completedCount} of {totalModules} Completed
-                                </span>
-                            </div>
-
-                            <div className="space-y-3">
-                                {(modules ?? []).map((m, index) => {
-                                    const isCompleted = completedModuleIds.has(m.id);
-                                    return (
-                                        <div
-                                            key={m.id}
-                                            className={`nv-card-interactive flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isCompleted
-                                                ? "border-success/30 bg-success/5"
-                                                : "border-border bg-card"
-                                                }`}
+                                        <Link
+                                            to="/learn/$slug/$moduleSlug"
+                                            params={{ slug: course.slug, moduleSlug: nextModule.slug }}
+                                            className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:bg-primary/90 active:scale-[0.98] shadow-sm transition-all"
                                         >
-                                            <div className="flex items-start gap-3.5 min-w-0">
-                                                <div className="pt-0.5 shrink-0">
-                                                    {isCompleted ? (
-                                                        <CheckCircle2 className="w-5 h-5 text-success" />
-                                                    ) : (
-                                                        <div className="w-5 h-5 rounded-full border border-border flex items-center justify-center font-mono text-[0.65rem] text-muted-foreground">
-                                                            {index + 1}
-                                                        </div>
-                                                    )}
-                                                </div>
+                                            <Play className="w-4 h-4 fill-primary-foreground" />
+                                            <span>{progressPercent > 0 ? "RESUME COURSE" : "START LEARNING"}</span>
+                                        </Link>
+                                    </div>
+                                )}
 
-                                                <div className="space-y-1 min-w-0">
-                                                    <div className="flex items-center gap-2 flex-wrap">
-                                                        <span className="text-[0.65rem] font-mono text-muted-foreground uppercase">
-                                                            Module {index + 1}
-                                                        </span>
-                                                        {m.duration_minutes && (
-                                                            <span className="text-[0.65rem] font-mono text-muted-foreground">
-                                                                • {m.duration_minutes} min
-                                                            </span>
+                                {/* Persistent Course Certificate Action Bar */}
+                                <CertificateActionButton
+                                    courseSlug={course.slug}
+                                    courseTitle={course.title}
+                                />
+
+                                <h2 className="font-display font-bold text-xl text-foreground">
+                                    Course Curriculum Overview
+                                </h2>
+                                <p className="text-sm text-muted-foreground leading-relaxed">
+                                    {course.isAcademy && aiDataset
+                                        ? `This 6-lesson structured curriculum pairs first-principles mathematics and production patterns with the verified ${aiDataset.name} dataset, guided IVVAB LABS scripts, and interactive mastery checks.`
+                                        : "This curriculum combines fundamental principles with real telemetry logs and hands-on exercises. Each module ends with verified knowledge checks and IVVAB LABS practice."}
+                                </p>
+
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+                                    <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
+                                        <div className="text-[0.65rem] font-mono text-muted-foreground uppercase">
+                                            Duration
+                                        </div>
+                                        <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 mt-0.5">
+                                            <Clock className="w-4 h-4 text-primary" />
+                                            <span>~{Math.max(1, Math.round(totalDuration / 60))} Hours</span>
+                                        </div>
+                                    </div>
+                                    <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
+                                        <div className="text-[0.65rem] font-mono text-muted-foreground uppercase">
+                                            Structure
+                                        </div>
+                                        <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 mt-0.5">
+                                            <BookOpen className="w-4 h-4 text-accent" />
+                                            <span>{totalModules} Modules</span>
+                                        </div>
+                                    </div>
+                                    <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
+                                        <div className="text-[0.65rem] font-mono text-muted-foreground uppercase">
+                                            Practice
+                                        </div>
+                                        <div className="font-semibold text-sm text-foreground flex items-center gap-1.5 mt-0.5">
+                                            <Terminal className="w-4 h-4 text-success" />
+                                            <span>IVVAB LABS</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Modules List */}
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-display font-bold text-xl text-foreground flex items-center gap-2">
+                                        <Layers className="w-5 h-5 text-primary" />
+                                        <span>Syllabus Modules ({totalModules})</span>
+                                    </h3>
+                                    <span className="text-xs font-mono text-muted-foreground">
+                                        {completedCount} of {totalModules} Completed
+                                    </span>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {(modules ?? []).map((m, index) => {
+                                        const isCompleted = completedModuleIds.has(m.id);
+                                        return (
+                                            <div
+                                                key={m.id}
+                                                className={`nv-card-interactive flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isCompleted
+                                                    ? "border-success/30 bg-success/5"
+                                                    : "border-border bg-card"
+                                                    }`}
+                                            >
+                                                <div className="flex items-start gap-3.5 min-w-0">
+                                                    <div className="pt-0.5 shrink-0">
+                                                        {isCompleted ? (
+                                                            <CheckCircle2 className="w-5 h-5 text-success" />
+                                                        ) : (
+                                                            <div className="w-5 h-5 rounded-full border border-border flex items-center justify-center font-mono text-[0.65rem] text-muted-foreground">
+                                                                {index + 1}
+                                                            </div>
                                                         )}
                                                     </div>
-                                                    <h4 className="font-display font-bold text-base text-foreground line-clamp-1">
-                                                        {m.title}
-                                                    </h4>
-                                                    {m.tags && m.tags.length > 0 && (
-                                                        <div className="flex flex-wrap gap-1 pt-1">
-                                                            {m.tags.slice(0, 3).map((t, i) => (
-                                                                <span
-                                                                    key={i}
-                                                                    className="text-[0.6rem] font-mono px-2 py-0.5 rounded-xs bg-muted text-muted-foreground"
-                                                                >
-                                                                    {t}
+
+                                                    <div className="space-y-1 min-w-0">
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <span className="text-[0.65rem] font-mono text-muted-foreground uppercase">
+                                                                Module {index + 1}
+                                                            </span>
+                                                            {m.duration_minutes && (
+                                                                <span className="text-[0.65rem] font-mono text-muted-foreground">
+                                                                    • {m.duration_minutes} min
                                                                 </span>
-                                                            ))}
+                                                            )}
                                                         </div>
-                                                    )}
+                                                        <h4 className="font-display font-bold text-base text-foreground line-clamp-1">
+                                                            {m.title}
+                                                        </h4>
+                                                        {m.tags && m.tags.length > 0 && (
+                                                            <div className="flex flex-wrap gap-1 pt-1">
+                                                                {m.tags.slice(0, 3).map((t, i) => (
+                                                                    <span
+                                                                        key={i}
+                                                                        className="text-[0.6rem] font-mono px-2 py-0.5 rounded-xs bg-muted text-muted-foreground"
+                                                                    >
+                                                                        {t}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                        {Array.isArray((m as any).lessons) && (m as any).lessons.length > 0 && (
+                                                            <div className="flex flex-wrap gap-2 pt-2">
+                                                                {(m as any).lessons.map((l: any) => (
+                                                                    <Link
+                                                                        key={l.id}
+                                                                        to="/learn/$slug/$moduleSlug"
+                                                                        params={{ slug: course.slug, moduleSlug: m.slug }}
+                                                                        search={{ lesson: l.slug }}
+                                                                        className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md border border-border bg-muted/40 hover:border-primary hover:bg-primary/5 text-foreground transition-colors"
+                                                                    >
+                                                                        <BookOpen className="w-3 h-3 text-primary shrink-0" />
+                                                                        <span className="truncate max-w-[260px]">{l.title}</span>
+                                                                    </Link>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="shrink-0 flex items-center gap-2 self-end sm:self-center">
+                                                    <Link
+                                                        to="/learn/$slug/$moduleSlug"
+                                                        params={{ slug: course.slug, moduleSlug: m.slug }}
+                                                        className={`inline-flex justify-center items-center gap-1.5 px-4 min-h-[48px] rounded-lg text-xs font-semibold transition-all ${isCompleted
+                                                            ? "border border-border hover:bg-muted text-foreground"
+                                                            : "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                                                            }`}
+                                                    >
+                                                        <span>{isCompleted ? "Review Module" : "Start Module"}</span>
+                                                        <ArrowRight className="w-3.5 h-3.5" />
+                                                    </Link>
                                                 </div>
                                             </div>
-
-                                            <div className="shrink-0 flex items-center gap-2 self-end sm:self-center">
-                                                <Link
-                                                    to="/learn/$slug/$moduleSlug"
-                                                    params={{ slug: course.slug, moduleSlug: m.slug }}
-                                                    className={`inline-flex justify-center items-center gap-1.5 px-4 min-h-[48px] rounded-lg text-xs font-semibold transition-all ${isCompleted
-                                                        ? "border border-border hover:bg-muted text-foreground"
-                                                        : "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
-                                                        }`}
-                                                >
-                                                    <span>{isCompleted ? "Review Module" : "Start Module"}</span>
-                                                    <ArrowRight className="w-3.5 h-3.5" />
-                                                </Link>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    {courseLabs.length > 0 && (
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h3 className="font-display font-bold text-xl text-foreground flex items-center gap-2">
-                                    <Terminal className="w-5 h-5 text-primary" />
-                                    <span>PRACTICE WITH IVVAB LABS</span>
-                                </h3>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                {courseLabs.map((lab) => (
-                                    <LabCard key={lab.id} lab={lab as any} />
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Sidebar Action / Progress Widget */}
-                    <div className="space-y-6 xl:col-span-1">
-                        <div className="nv-card space-y-5 sticky top-20 shadow-xs">
-                            <div className="space-y-2">
-                                <span className="text-[0.65rem] font-mono uppercase px-2.5 py-0.5 rounded-full border bg-primary/10 text-primary border-primary/20 font-medium">
-                                    {course.tier === "paid" ? "SPECIALIZATION" : "INCLUDED TRACK"}
-                                </span>
-                                <h3 className="font-display font-bold text-lg text-foreground">Track Completion</h3>
-                            </div>
-
-                            <div className="space-y-2">
-                                <div className="flex justify-between text-xs font-mono">
-                                    <span className="text-muted-foreground">Course Progress</span>
-                                    <span className="font-semibold text-foreground">{progressPercent}%</span>
+                        {courseLabs.length > 0 && (
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-display font-bold text-xl text-foreground flex items-center gap-2">
+                                        <Terminal className="w-5 h-5 text-primary" />
+                                        <span>PRACTICE WITH IVVAB LABS</span>
+                                    </h3>
                                 </div>
-                                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                                    <div
-                                        className="h-full bg-primary transition-all duration-300"
-                                        style={{ width: `${progressPercent}%` }}
-                                    />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    {courseLabs.map((lab) => (
+                                        <LabCard key={lab.id} lab={lab as any} />
+                                    ))}
                                 </div>
                             </div>
+                        )}
 
-                            {/* Persistent Certificate Action Widget */}
-                            <CertificateActionButton
-                                courseSlug={course.slug}
-                                courseTitle={course.title}
-                                compact
-                            />
+                        {/* Sidebar Action / Progress Widget */}
+                        <div className="space-y-6 xl:col-span-1">
+                            <div className="nv-card space-y-5 sticky top-20 shadow-xs">
+                                <div className="space-y-2">
+                                    <span className="text-[0.65rem] font-mono uppercase px-2.5 py-0.5 rounded-full border bg-primary/10 text-primary border-primary/20 font-medium">
+                                        {course.tier === "paid" ? "SPECIALIZATION" : "INCLUDED TRACK"}
+                                    </span>
+                                    <h3 className="font-display font-bold text-lg text-foreground">Track Completion</h3>
+                                </div>
 
-                            {nextModule && (
-                                <div className="pt-2">
-                                    <Link
-                                        to="/learn/$slug/$moduleSlug"
-                                        params={{ slug: course.slug, moduleSlug: nextModule.slug }}
-                                        className="w-full inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 shadow-sm transition-all"
-                                    >
-                                        <Play className="w-4 h-4 fill-primary-foreground" />
-                                        <span>{progressPercent > 0 ? "RESUME COURSE" : "START LEARNING"}</span>
-                                    </Link>
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-xs font-mono">
+                                        <span className="text-muted-foreground">Course Progress</span>
+                                        <span className="font-semibold text-foreground">{progressPercent}%</span>
+                                    </div>
+                                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                        <div
+                                            className="h-full bg-primary transition-all duration-300"
+                                            style={{ width: `${progressPercent}%` }}
+                                        />
+                                    </div>
                                 </div>
-                            )}
 
-                            <div className="border-t border-border/80 pt-4 space-y-3 text-xs text-muted-foreground">
-                                <div className="flex items-center gap-2">
-                                    <Shield className="w-4 h-4 text-primary shrink-0" />
-                                    <span>Real threat actor telemetry & scenario logs</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Terminal className="w-4 h-4 text-success shrink-0" />
-                                    <span>Hands-on practice labs in NISQ Cyber Labs</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Award className="w-4 h-4 text-accent shrink-0" />
-                                    <span>Digital Skill Points & Certificate on completion</span>
+                                {/* Persistent Certificate Action Widget */}
+                                <CertificateActionButton
+                                    courseSlug={course.slug}
+                                    courseTitle={course.title}
+                                    compact
+                                />
+
+                                {nextModule && (
+                                    <div className="pt-2">
+                                        <Link
+                                            to="/learn/$slug/$moduleSlug"
+                                            params={{ slug: course.slug, moduleSlug: nextModule.slug }}
+                                            className="w-full inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 shadow-sm transition-all"
+                                        >
+                                            <Play className="w-4 h-4 fill-primary-foreground" />
+                                            <span>{progressPercent > 0 ? "RESUME COURSE" : "START LEARNING"}</span>
+                                        </Link>
+                                    </div>
+                                )}
+
+                                <div className="border-t border-border/80 pt-4 space-y-3 text-xs text-muted-foreground">
+                                    <div className="flex items-center gap-2">
+                                        <Shield className="w-4 h-4 text-primary shrink-0" />
+                                        <span>{aiDataset ? `Dataset: ${aiDataset.name}` : "Real threat actor telemetry & scenario logs"}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Terminal className="w-4 h-4 text-success shrink-0" />
+                                        <span>Hands-on practice labs in IVVAB LABS</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Award className="w-4 h-4 text-accent shrink-0" />
+                                        <span>Digital Skill Points & Certificate on completion</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    );
+            );
 }

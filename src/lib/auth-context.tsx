@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { supabase, warmUpSupabaseSession } from "@/lib/supabase";
 import { sanitizeRedirectPath } from "@/lib/utils";
+import { hasAllCourseAccessFromSignals } from "@/backend/policies/access-control.policy";
 
 export type Profile = {
  id: string;
@@ -71,6 +72,8 @@ type AuthCtx = {
  loading: boolean;
  isAuthenticated: boolean;
  isAdmin: boolean;
+ hasAllCourseAccess: boolean;
+ allowedCourseSlugs: string[];
  adminView: "ADMIN" | "LEARNER" | "ORGANIZATION";
  setAdminView: (view: "ADMIN" | "LEARNER" | "ORGANIZATION") => void;
  signInWithGoogle: (next?: string) => Promise<{ error?: Error }>;
@@ -83,10 +86,64 @@ type AuthCtx = {
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
 
+async function resolveUserCourseAccess(
+  currentUser: User,
+  loadedProfile: Profile | null,
+): Promise<{ hasAllCourseAccess: boolean; allowedCourseSlugs: string[] }> {
+  const isAdmin = loadedProfile?.role === "admin";
+  let roles: string[] = [];
+  let grantAllCourses = false;
+  let allowedSlugs: string[] = [];
+
+  try {
+    const { data: roleRows } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", currentUser.id);
+    if (roleRows) {
+      roles = roleRows.map((r) => r.role);
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  try {
+    const { data: accessRow, error } = await supabase
+      .from("user_course_access")
+      .select("grant_all_courses, allowed_course_slugs")
+      .or(
+        currentUser.email
+          ? `user_id.eq.${currentUser.id},email.eq.${currentUser.email.toLowerCase()}`
+          : `user_id.eq.${currentUser.id}`,
+      )
+      .maybeSingle();
+    if (!error && accessRow) {
+      grantAllCourses = Boolean(accessRow.grant_all_courses);
+      allowedSlugs = Array.isArray(accessRow.allowed_course_slugs)
+        ? accessRow.allowed_course_slugs
+        : [];
+    }
+  } catch {
+    // Non-fatal if migration hasn't been applied yet
+  }
+
+  return {
+    hasAllCourseAccess: hasAllCourseAccessFromSignals({
+      isAdmin,
+      appMetadata: (currentUser.app_metadata ?? {}) as Record<string, unknown>,
+      roles,
+      grantAllCourses,
+    }),
+    allowedCourseSlugs: allowedSlugs,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
  const [session, setSession] = useState<Session | null>(null);
  const [user, setUser] = useState<User | null>(null);
  const [profile, setProfile] = useState<Profile | null>(null);
+ const [hasAllCourseAccess, setHasAllCourseAccess] = useState(false);
+ const [allowedCourseSlugs, setAllowedCourseSlugs] = useState<string[]>([]);
  const [loading, setLoading] = useState(true);
  const [adminView, setAdminView] = useState<"ADMIN" | "LEARNER" | "ORGANIZATION">("ADMIN");
  const mountedRef = useRef(true);
@@ -94,10 +151,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  const loadProfile = async (currentUser: User | null) => {
  if (!currentUser) {
  setProfile(null);
+ setHasAllCourseAccess(false);
+ setAllowedCourseSlugs([]);
  return;
  }
  const nextProfile = await ensureUserProfile(currentUser);
- if (mountedRef.current) setProfile(nextProfile);
+ const access = await resolveUserCourseAccess(currentUser, nextProfile);
+ if (mountedRef.current) {
+ setProfile(nextProfile);
+ setHasAllCourseAccess(access.hasAllCourseAccess);
+ setAllowedCourseSlugs(access.allowedCourseSlugs);
+ }
  };
 
  useEffect(() => {
@@ -122,6 +186,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  setSession(null);
  setUser(null);
  setProfile(null);
+ setHasAllCourseAccess(false);
+ setAllowedCourseSlugs([]);
  return;
  }
  if (event === "TOKEN_REFRESHED") {
@@ -188,6 +254,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  loading,
  isAuthenticated: Boolean(user),
  isAdmin: profile?.role === "admin",
+ hasAllCourseAccess,
+ allowedCourseSlugs,
  adminView,
  setAdminView,
  signInWithGoogle,

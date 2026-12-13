@@ -20,8 +20,8 @@ function ForgotPasswordPage() {
     if (!email) return toast.error("Please enter your email.");
     setBusy(true);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/create-password`,
     });
 
     if (error) {

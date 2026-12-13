@@ -12,5 +12,12 @@ export const completeModuleInputSchema = z.object({
   moduleSlug: z.string().min(1),
 });
 
+export const completeLessonInputSchema = z.object({
+  courseSlug: z.string().min(1),
+  moduleId: z.string().min(1),
+  lessonId: z.string().min(1),
+});
+
 export type QuizSubmitInput = z.infer<typeof quizSubmitInputSchema>;
 export type CompleteModuleInput = z.infer<typeof completeModuleInputSchema>;
+export type CompleteLessonInput = z.infer<typeof completeLessonInputSchema>;

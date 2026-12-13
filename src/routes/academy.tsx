@@ -44,7 +44,7 @@ export const Route = createFileRoute("/academy")({
 });
 
 function AcademyPage() {
-  const { user, isAdmin, adminView } = useAuth();
+  const { user, isAdmin, adminView, hasAllCourseAccess, allowedCourseSlugs } = useAuth();
   const { openIvvab } = useIvvabChat();
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -58,6 +58,7 @@ function AcademyPage() {
   // Keep state synced when URL search param changes (e.g. back/forward or deep link)
   const activeDivision: DivisionKey = search.phase ?? selectedDivision;
   const showAllCourses = isAdmin && adminView !== "LEARNER";
+  const unlockAllCourses = showAllCourses || hasAllCourseAccess;
   const isRestrictedAgenticUser =
     (user?.email ?? "").trim().toLowerCase() === "mslalith95@gmail.com";
 
@@ -225,7 +226,8 @@ function AcademyPage() {
       const statusNorm = (c.status || "").trim().toLowerCase();
       const isPublished =
         statusNorm === "published" || statusNorm === "public" || statusNorm === "live";
-      const isLocked = !showAllCourses && !isPublished;
+      const isExplicitlyGranted = allowedCourseSlugs.includes(c.slug);
+      const isLocked = !unlockAllCourses && !isExplicitlyGranted && !isPublished;
 
       return {
         id: c.id,
@@ -247,12 +249,24 @@ function AcademyPage() {
     dbCards.sort((a, b) => Number(!!a.isLocked) - Number(!!b.isLocked));
 
     const existingSlugs = new Set(dbCards.map((c) => c.slug));
-    const lockedStatic = getLockedComingSoonCoursesStatic().filter(
-      (lc) => !existingSlugs.has(lc.slug),
-    );
+    const lockedStatic = getLockedComingSoonCoursesStatic()
+      .filter((lc) => !existingSlugs.has(lc.slug))
+      .map((lc) =>
+        unlockAllCourses || allowedCourseSlugs.includes(lc.slug)
+          ? { ...lc, isLocked: false as const, comingSoon: false as const }
+          : lc,
+      );
 
     return [...dbCards, ...lockedStatic];
-  }, [cyberCourses, cyberModules, userModuleProgress, phases, showAllCourses]);
+  }, [
+    cyberCourses,
+    cyberModules,
+    userModuleProgress,
+    phases,
+    showAllCourses,
+    unlockAllCourses,
+    allowedCourseSlugs,
+  ]);
 
   // Build AI & Emerging Technologies catalog cards
   const aiCourseCards: CourseData[] = useMemo(() => {

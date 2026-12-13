@@ -89,8 +89,11 @@ function LoginPage() {
           <div className="space-y-1">
             <div className="flex justify-between items-center">
               <label className="text-xs font-semibold text-nisq-ink">Password</label>
-              <Link to="/forgot-password" className="text-xs text-nisq-blue hover:underline">
-                Forgot password?
+              <Link
+                to="/forgot-password"
+                className="text-xs text-nisq-blue hover:underline"
+              >
+                Create / forgot password?
               </Link>
             </div>
             <input

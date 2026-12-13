@@ -43,8 +43,16 @@ import { CertificateActionButton } from "@/components/academy/CertificateActionB
 import { submitQuizAnswer } from "@/lib/quiz.functions";
 import { isCourseAccessible, describeAccessError } from "@/lib/course-accessibility";
 import { useIvvabChat } from "@/lib/ivvab-chat";
+import { getAiDatasetForCourse } from "@/shared/constants/ai-datasets.constants";
+import { DatasetCard } from "@/frontend/features/academy/components/DatasetCard";
+import { LessonContentRenderer } from "@/frontend/features/academy/components/LessonContentRenderer";
+import { MasteryQuiz } from "@/frontend/features/academy/components/MasteryQuiz";
+import { LessonProgressBar } from "@/frontend/features/academy/components/LessonProgressBar";
 
 export const Route = createFileRoute("/_authenticated/learn/$slug/$moduleSlug")({
+  validateSearch: (search: Record<string, unknown>): { lesson?: string } => ({
+    lesson: typeof search.lesson === "string" && search.lesson ? search.lesson : undefined,
+  }),
   head: ({ params }) => ({
     meta: [
       {
@@ -175,7 +183,8 @@ function getModuleDataset(slug: string, title: string): DatasetSample {
 
 function ModuleLearningPage() {
   const { slug, moduleSlug } = Route.useParams();
-  const { user, isAdmin } = useAuth();
+  const { lesson: requestedLessonSlug } = Route.useSearch();
+  const { user, isAdmin, hasAllCourseAccess, allowedCourseSlugs } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { openIvvab } = useIvvabChat();
@@ -190,7 +199,7 @@ function ModuleLearningPage() {
 
   // 1. Fetch Course
   const { data: course, isLoading: courseLoading } = useQuery({
-    queryKey: ["course-by-slug", slug, user?.id ?? null, isAdmin],
+    queryKey: ["course-by-slug", slug, user?.id ?? null, isAdmin, hasAllCourseAccess],
     queryFn: async () => {
       if (
         slug === "agentic-ai" &&
@@ -215,7 +224,14 @@ function ModuleLearningPage() {
 
       // Security Check: Enforce course locking via centralized predicate for direct URL access
       const accessResult = await isCourseAccessible(slug, {
-        user: { isAdmin, id: user?.id ?? null, role: null },
+        user: {
+          isAdmin,
+          id: user?.id ?? null,
+          email: user?.email ?? null,
+          hasAllCourseAccess,
+          allowedCourseSlugs,
+          role: null,
+        },
         requireAuth: true,
       });
       if (!accessResult.ok) {
@@ -341,11 +357,22 @@ function ModuleLearningPage() {
 
         const { data: lessons, error: lessonError } = await supabase
           .from("academy_lessons")
-          .select("id,title,content,estimated_minutes,display_order")
+          .select("id,slug,title,content,estimated_minutes,display_order")
           .eq("module_id", academyModule.id)
           .eq("is_published", true)
           .order("display_order");
         if (lessonError) throw lessonError;
+
+        const lessonList = lessons ?? [];
+        let liveDatasetRecord: any = null;
+        if (lessonList.length > 0) {
+          const { data: exData } = await supabase
+            .from("academy_exercises")
+            .select("dataset_id, academy_datasets(name,source_url,license,format,schema_description)")
+            .in("lesson_id", lessonList.map((l) => l.id))
+            .limit(1);
+          liveDatasetRecord = (exData?.[0] as any)?.academy_datasets ?? null;
+        }
 
         return {
           id: academyModule.id,
@@ -353,14 +380,16 @@ function ModuleLearningPage() {
           slug: academyModule.slug,
           title: academyModule.title,
           notes_md:
-            (lessons ?? [])
+            lessonList
               .map((lesson) => `## ${lesson.title}\n\n${lesson.content}`)
               .join("\n\n") || academyModule.description,
+          lessons: lessonList,
+          liveDatasetRecord,
           locked: false,
           tags: ["AI", "Structured Module"],
           difficulty: "INTERMEDIATE",
           duration_minutes:
-            (lessons ?? []).reduce((total, lesson) => total + lesson.estimated_minutes, 0) || 30,
+            lessonList.reduce((total, lesson) => total + lesson.estimated_minutes, 0) || 50,
           practice_labs: [] as string[],
           sort_order: academyModule.display_order,
         };
@@ -455,27 +484,55 @@ function ModuleLearningPage() {
   const isAcademyCourse = Boolean((course as any)?.isAcademy);
 
   // 4. Fetch Quizzes for this module (completely omitted for test courses; never select answer keys)
+  const academyLessonsInModule: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    content: string;
+    estimated_minutes: number;
+    display_order: number;
+  }> = Array.isArray((currentModule as any)?.lessons) ? (currentModule as any).lessons : [];
+
+  const activeAcademyLesson = useMemo(() => {
+    if (!isAcademyCourse || academyLessonsInModule.length === 0) return null;
+    if (requestedLessonSlug) {
+      const exact = academyLessonsInModule.find((l) => l.slug === requestedLessonSlug);
+      if (exact) return exact;
+    }
+    return academyLessonsInModule[0];
+  }, [isAcademyCourse, academyLessonsInModule, requestedLessonSlug]);
+
   const { data: quizzes } = useQuery({
-    queryKey: ["module-quizzes", currentModule?.id, isTestCourse, isAcademyCourse],
+    queryKey: [
+      "module-quizzes",
+      currentModule?.id,
+      isTestCourse,
+      isAcademyCourse,
+      activeAcademyLesson?.slug ?? null,
+    ],
     queryFn: async () => {
       if (isTestCourse) {
         return [];
       }
 
       if (isAcademyCourse) {
-        const { data: academyQuiz, error: quizErr } = await supabase
+        const { data: academyQuizzes, error: quizErr } = await supabase
           .from("academy_quizzes")
           .select("id,module_id,title")
           .eq("module_id", currentModule!.id)
-          .eq("is_published", true)
-          .maybeSingle();
+          .eq("is_published", true);
         if (quizErr) throw quizErr;
-        if (!academyQuiz) return [];
+        if (!academyQuizzes || academyQuizzes.length === 0) return [];
+
+        const matchedQuiz =
+          (activeAcademyLesson
+            ? academyQuizzes.find((q) => q.title.startsWith(`[${activeAcademyLesson.slug}]`))
+            : null) ?? academyQuizzes[0];
 
         const { data: questions, error: questionErr } = await supabase
           .from("academy_quiz_questions")
           .select("id,quiz_id,question,options,display_order")
-          .eq("quiz_id", academyQuiz.id)
+          .eq("quiz_id", matchedQuiz.id)
           .order("display_order");
         if (questionErr) throw questionErr;
 
@@ -592,6 +649,36 @@ function ModuleLearningPage() {
     enabled: Boolean(user && course && (!isAcademyCourse || (allModules?.length ?? 0) > 0)),
   });
 
+  // 5b. Fetch per-lesson verified AI progress & passed question IDs
+  const { data: aiLessonProgress } = useQuery({
+    queryKey: ["academy-lesson-attempts", user?.id, course?.id, isAcademyCourse],
+    queryFn: async () => {
+      if (!user || !course || !isAcademyCourse) {
+        return { completedLessonIds: [] as string[], passedQuestionIds: [] as string[] };
+      }
+      const [{ data: progRows }, { data: attemptRows }] = await Promise.all([
+        supabase
+          .from("academy_learning_progress")
+          .select("lesson_id,completion_status")
+          .eq("user_id", user.id)
+          .eq("course_id", course.id),
+        supabase
+          .from("academy_quiz_attempts")
+          .select("passed,answers")
+          .eq("user_id", user.id)
+          .eq("passed", true),
+      ]);
+      const completedLessonIds = (progRows ?? [])
+        .filter((r) => r.completion_status === "completed")
+        .map((r) => r.lesson_id);
+      const passedQuestionIds = (attemptRows ?? [])
+        .map((a) => (a.answers as any)?.question_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0);
+      return { completedLessonIds, passedQuestionIds };
+    },
+    enabled: Boolean(user && course && isAcademyCourse),
+  });
+
   if (courseLoading || moduleLoading) {
     return <DetailPageSkeleton />;
   }
@@ -621,8 +708,12 @@ function ModuleLearningPage() {
 
   const datasetSample = getModuleDataset(currentModule.slug, currentModule.title);
 
-  // Pick appropriate interactive diagram based on module topic
+  // Pick appropriate interactive diagram ONLY when a cybersecurity module topic matches directly
   const renderInteractiveDiagram = () => {
+    if (isAcademyCourse) {
+      return null;
+    }
+
     const slugLower = currentModule.slug.toLowerCase();
 
     if (slugLower.includes("handshake") || slugLower.includes("tcp")) {
@@ -651,36 +742,87 @@ function ModuleLearningPage() {
     if (slugLower.includes("soc") || slugLower.includes("log") || slugLower.includes("siem")) {
       return <SocPipelineDiagram />;
     }
+    if (
+      slugLower.includes("topology") ||
+      slugLower.includes("osi") ||
+      slugLower.includes("network-fundamentals") ||
+      slugLower.includes("network-architecture")
+    ) {
+      return <NetworkTopologyDiagram />;
+    }
 
-    return <NetworkTopologyDiagram />;
+    return null;
   };
 
-  // Curated Authoritative Citations for this lesson
-  const lessonSources: CitationSource[] = [
-    {
-      title: "RFC 9293: Transmission Control Protocol (TCP) Specification",
-      type: "RFC",
-      citationNumber: "RFC 9293",
-      url: "https://www.rfc-editor.org/rfc/rfc9293",
-      notes:
-        "Authoritative IETF internet standard defining packet state machines and sequence synchronization.",
-    },
-    {
-      title: "NIST SP 800-53 Rev. 5: Security and Privacy Controls for Information Systems",
-      type: "NIST",
-      citationNumber: "SP 800-53",
-      url: "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
-      notes:
-        "Federal standards for access control, boundary protection, and continuous monitoring.",
-    },
-    {
-      title: "MITRE ATT&CK Framework: Enterprise Matrix",
-      type: "MITRE",
-      citationNumber: "MITRE ATT&CK",
-      url: "https://attack.mitre.org/",
-      notes: "Adversary tactics, techniques, and common knowledge mapping real-world attacks.",
-    },
-  ];
+  const aiDataset = isAcademyCourse ? getAiDatasetForCourse(course.slug) : null;
+  const completedLessonSet = new Set(aiLessonProgress?.completedLessonIds ?? []);
+  const activeLessonGlobalIndex =
+    isAcademyCourse && activeAcademyLesson
+      ? currentIndex * 2 +
+        Math.max(
+          0,
+          academyLessonsInModule.findIndex((l) => l.id === activeAcademyLesson.id),
+        ) +
+        1
+      : 1;
+  const totalAiLessons = Math.max(6, (allModules?.length || 3) * 2);
+
+  // Curated Authoritative Citations appropriate to the course domain
+  const lessonSources: CitationSource[] = isAcademyCourse
+    ? [
+        ...(aiDataset
+          ? [
+              {
+                title: `${aiDataset.name} — Verified Benchmark Dataset`,
+                type: "ACADEMIC" as const,
+                citationNumber: aiDataset.license,
+                url: aiDataset.url,
+                notes: `${aiDataset.originalSource}: ${aiDataset.schemaSummary}`,
+              },
+            ]
+          : []),
+        {
+          title: "NIST AI Risk Management Framework (AI RMF 1.0)",
+          type: "NIST" as const,
+          citationNumber: "NIST AI 100-1",
+          url: "https://www.nist.gov/itl/ai-risk-management-framework",
+          notes:
+            "Authoritative engineering guidance for valid, reliable, explainable, and secure AI systems.",
+        },
+        {
+          title: "OWASP Top 10 for Large Language Model & GenAI Applications",
+          type: "OWASP" as const,
+          citationNumber: "OWASP LLM",
+          url: "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+          notes:
+            "Production controls covering prompt injection, agency limits, provenance, and output sanitization.",
+        },
+      ]
+    : [
+        {
+          title: "RFC 9293: Transmission Control Protocol (TCP) Specification",
+          type: "RFC",
+          citationNumber: "RFC 9293",
+          url: "https://www.rfc-editor.org/rfc/rfc9293",
+          notes:
+            "Authoritative IETF internet standard defining packet state machines and sequence synchronization.",
+        },
+        {
+          title: "NIST SP 800-53 Rev. 5: Security and Privacy Controls for Information Systems",
+          type: "NIST",
+          citationNumber: "SP 800-53",
+          url: "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final",
+          notes:
+            "Federal standards for access control, boundary protection, and continuous monitoring.",
+        },
+        {
+          title: "MITRE ATT&CK Framework: Enterprise Matrix",
+          type: "MITRE",
+          citationNumber: "MITRE ATT&CK",
+          url: "https://attack.mitre.org/",
+          notes: "Adversary tactics, techniques, and common knowledge mapping real-world attacks.",
+        },
+      ];
 
   // Grounded Explanation Definition
   const lessonExplanations: ConceptExplanations = {
@@ -896,232 +1038,347 @@ function ModuleLearningPage() {
 
           {/* Core Module Learning Workbench */}
           <div className="lg:col-span-3 order-1 lg:order-2 space-y-8">
-            {/* Step 1: Core Theory & Concept */}
-            <section className="nv-card p-6 sm:p-8 space-y-5 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-border/80 flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
-                    STEP 1
-                  </span>
-                  <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-primary" />
-                    <span>Theory & First-Principles Architecture</span>
-                  </h2>
-                </div>
-                <button
-                  onClick={() =>
-                    openIvvab(
-                      `Can you explain the lesson "${currentModule?.title || moduleSlug}" in detail with real-world examples and practical security takeaways?`,
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-mono font-semibold transition-all shadow-xs cursor-pointer active:scale-[0.98]"
-                  title="Ask IVVAB about this lesson"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-primary" />
-                  <span>Ask IVVAB AI</span>
-                </button>
-              </div>
+            {isAcademyCourse && activeAcademyLesson ? (
+              <>
+                <LessonProgressBar
+                  lessonTitle={activeAcademyLesson.title}
+                  lessonIndex={activeLessonGlobalIndex}
+                  totalLessons={totalAiLessons}
+                  estimatedMinutes={activeAcademyLesson.estimated_minutes || 25}
+                  isCompleted={completedLessonSet.has(activeAcademyLesson.id)}
+                />
 
-              {/* 5-Level "Explain This" Assistant */}
-              <ExplainThisAssistant explanations={lessonExplanations} />
-
-              <div className="text-foreground leading-relaxed">
-                {currentModule.notes_md ? (
-                  <MarkdownRenderer content={currentModule.notes_md} />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    In this lesson, you will master the foundational architecture and defensive
-                    concepts surrounding this topic.
-                  </p>
+                {/* Lesson Switcher Pills within this Module */}
+                {academyLessonsInModule.length > 1 && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-[#E2E8F0] dark:border-border bg-white dark:bg-card shadow-2xs"
+                    aria-label="Module Lessons"
+                  >
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground mr-1">
+                      Lessons in Module:
+                    </span>
+                    {academyLessonsInModule.map((lItem) => {
+                      const active = lItem.id === activeAcademyLesson.id;
+                      const done = completedLessonSet.has(lItem.id);
+                      return (
+                        <Link
+                          key={lItem.id}
+                          to="/learn/$slug/$moduleSlug"
+                          params={{ slug: course.slug, moduleSlug: currentModule.slug }}
+                          search={{ lesson: lItem.slug }}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
+                            active
+                              ? "bg-[#1E3A5F] text-white shadow-xs"
+                              : done
+                                ? "bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] hover:bg-[#DCFCE7]"
+                                : "bg-[#F8FAFC] dark:bg-muted text-[#0F172A] dark:text-foreground border border-[#E2E8F0] dark:border-border hover:border-[#1E3A5F]"
+                          }`}
+                        >
+                          {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                          <span>{lItem.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 )}
-              </div>
 
-              {/* Interactive Educational Diagram Engine */}
-              <div className="pt-4 border-t border-border/60">{renderInteractiveDiagram()}</div>
-            </section>
+                {/* Step 1: 6-Part Textbook Content & Copy / IVVAB Labs Walkthrough */}
+                <section className="rounded-xl border border-[#E2E8F0] dark:border-border bg-white dark:bg-card p-6 sm:p-8 space-y-5 shadow-xs">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-border flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#1E3A5F] border border-[#BFDBFE] font-semibold">
+                        STEP 1
+                      </span>
+                      <h2 className="font-display font-bold text-lg text-[#0F172A] dark:text-foreground flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-[#1E3A5F] dark:text-primary" />
+                        <span>Deep Engineering Guide & Lab Walkthrough</span>
+                      </h2>
+                    </div>
+                    <button
+                      onClick={() =>
+                        openIvvab(
+                          `Explain the AI lesson "${activeAcademyLesson.title}" in "${course.title}" with practical implementation tips and edge cases.`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-mono font-semibold transition-all shadow-xs cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-primary" />
+                      <span>Ask IVVAB AI</span>
+                    </button>
+                  </div>
 
-            {/* Step 2: Real Dataset Telemetry Viewer */}
-            <section className="nv-card p-6 sm:p-8 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-border/80">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-accent/15 text-accent font-semibold">
-                    STEP 2
-                  </span>
-                  <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
-                    <Database className="w-4 h-4 text-accent" />
-                    <span>Real-World Security Telemetry Dataset</span>
-                  </h2>
-                </div>
-              </div>
+                  <LessonContentRenderer
+                    content={activeAcademyLesson.content}
+                    labPath={aiDataset?.ivvabLabSlug || "/cyber-range/labs"}
+                  />
+                </section>
 
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Security analysts don't just read theory—they analyze logs, PCAPs, and
-                authentication streams. Inspect the real telemetry feed below:
-              </p>
+                {/* Step 2: Interactive Verified Dataset Card */}
+                {aiDataset && (
+                  <DatasetCard
+                    dataset={aiDataset}
+                    liveDatasetRecord={(currentModule as any).liveDatasetRecord}
+                  />
+                )}
 
-              <DatasetPreviewCard dataset={datasetSample} />
-            </section>
+                {/* Step 3: Interactive Server-Graded 3-Question Mastery Quiz */}
+                {quizzes && quizzes.length > 0 && (
+                  <MasteryQuiz
+                    courseId={course.id}
+                    courseSlug={course.slug}
+                    moduleId={currentModule.id}
+                    lessonId={activeAcademyLesson.id}
+                    lessonTitle={activeAcademyLesson.title}
+                    questions={quizzes.map((q) => ({
+                      id: q.id,
+                      question: q.question,
+                      options: Array.isArray(q.options)
+                        ? q.options.filter((o): o is string => typeof o === "string")
+                        : [],
+                      sort_order: q.sort_order,
+                    }))}
+                    initiallyPassedQuestionIds={aiLessonProgress?.passedQuestionIds ?? []}
+                    isLessonCompleted={completedLessonSet.has(activeAcademyLesson.id)}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                {/* Step 1: Core Theory & Concept (Cybersecurity Modules) */}
+                <section className="nv-card p-6 sm:p-8 space-y-5 shadow-xs">
+                  <div className="flex items-center justify-between pb-3 border-b border-border/80 flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                        STEP 1
+                      </span>
+                      <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-primary" />
+                        <span>Theory & First-Principles Architecture</span>
+                      </h2>
+                    </div>
+                    <button
+                      onClick={() =>
+                        openIvvab(
+                          `Can you explain the lesson "${currentModule?.title || moduleSlug}" in detail with real-world examples and practical security takeaways?`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-mono font-semibold transition-all shadow-xs cursor-pointer active:scale-[0.98]"
+                      title="Ask IVVAB about this lesson"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-primary" />
+                      <span>Ask IVVAB AI</span>
+                    </button>
+                  </div>
 
-            {/* Step 3: Interactive Knowledge Checks & Quizzes */}
-            {quizzes && quizzes.length > 0 && (
-              <section className="nv-card p-6 sm:p-8 space-y-6 shadow-xs">
-                <div className="flex items-center gap-2 pb-3 border-b border-border/80">
-                  <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-semibold">
-                    STEP 3
-                  </span>
-                  <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
-                    <HelpCircle className="w-4 h-4 text-warning" />
-                    <span>Knowledge Check & Assessment ({quizzes.length} Questions)</span>
-                  </h2>
-                </div>
+                  {/* 5-Level "Explain This" Assistant */}
+                  <ExplainThisAssistant explanations={lessonExplanations} />
 
-                <div className="space-y-6">
-                  {quizzes.map((q, qIndex) => {
-                    const selected = selectedAnswers[q.id];
-                    const isChecked = checkedQuizzes[q.id];
-                    const isCorrect = Boolean(quizResults[q.id]?.is_correct);
-                    const options = Array.isArray(q.options) ? q.options : [];
+                  <div className="text-foreground leading-relaxed">
+                    {currentModule.notes_md ? (
+                      <MarkdownRenderer content={currentModule.notes_md} />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        In this lesson, you will master the foundational architecture and defensive
+                        concepts surrounding this topic.
+                      </p>
+                    )}
+                  </div>
 
-                    return (
-                      <div
-                        key={q.id}
-                        className="p-5 rounded-xl border border-border bg-muted/20 space-y-4"
-                      >
-                        <h4 className="font-semibold text-sm sm:text-base text-foreground flex items-start gap-2">
-                          <span className="font-mono text-xs text-muted-foreground pt-0.5">
-                            Q{qIndex + 1}.
-                          </span>
-                          <span>{q.question}</span>
-                        </h4>
+                  {/* Topic-Specific Interactive Diagram (never falls back to unrelated Network Topology) */}
+                  {(() => {
+                    const diagram = renderInteractiveDiagram();
+                    return diagram ? (
+                      <div className="pt-4 border-t border-border/60">{diagram}</div>
+                    ) : null;
+                  })()}
+                </section>
 
-                        <div className="space-y-2">
-                          {options.map((opt, oIndex) => {
-                            const isThisSelected = selected === oIndex;
-                            let optionStyle =
-                              "border-border bg-card hover:border-primary/50 text-foreground";
+                {/* Step 2: Real Dataset Telemetry Viewer */}
+                <section className="nv-card p-6 sm:p-8 space-y-4 shadow-xs">
+                  <div className="flex items-center justify-between pb-3 border-b border-border/80">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-accent/15 text-accent font-semibold">
+                        STEP 2
+                      </span>
+                      <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
+                        <Database className="w-4 h-4 text-accent" />
+                        <span>Real-World Security Telemetry Dataset</span>
+                      </h2>
+                    </div>
+                  </div>
 
-                            if (isChecked) {
-                              if (isThisSelected && isCorrect) {
-                                optionStyle =
-                                  "border-success bg-success/10 text-success font-medium";
-                              } else if (isThisSelected && !isCorrect) {
-                                optionStyle =
-                                  "border-destructive bg-destructive/10 text-destructive";
-                              }
-                            } else if (isThisSelected) {
-                              optionStyle = "border-primary bg-primary/10 text-primary font-medium";
-                            }
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Security analysts don't just read theory—they analyze logs, PCAPs, and
+                    authentication streams. Inspect the real telemetry feed below:
+                  </p>
 
-                            return (
-                              <button
-                                key={oIndex}
-                                onClick={() => {
-                                  setSelectedAnswers((prev) => ({ ...prev, [q.id]: oIndex }));
-                                  setCheckedQuizzes((prev) => ({ ...prev, [q.id]: false }));
-                                }}
-                                className={`w-full text-left p-3 min-h-[48px] rounded-lg border text-xs sm:text-sm flex items-center justify-between transition-all ${optionStyle}`}
-                              >
-                                <span>{String(opt)}</span>
-                                {isChecked && isThisSelected && isCorrect && (
-                                  <Check className="w-4 h-4 text-success shrink-0" />
-                                )}
-                                {isChecked && isThisSelected && !isCorrect && (
-                                  <X className="w-4 h-4 text-destructive shrink-0" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
+                  <DatasetPreviewCard dataset={datasetSample} />
+                </section>
 
-                        <div className="flex items-center justify-between pt-2">
-                          <button
-                            disabled={selected === undefined || verifyingQuizId === q.id}
-                            onClick={() => handleCheckQuiz(q.id, currentModule.id)}
-                            className="px-4 min-h-[48px] rounded-md text-xs font-mono bg-primary text-primary-foreground font-semibold disabled:opacity-40"
+                {/* Step 3: Interactive Knowledge Checks & Quizzes */}
+                {quizzes && quizzes.length > 0 && (
+                  <section className="nv-card p-6 sm:p-8 space-y-6 shadow-xs">
+                    <div className="flex items-center gap-2 pb-3 border-b border-border/80">
+                      <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-semibold">
+                        STEP 3
+                      </span>
+                      <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
+                        <HelpCircle className="w-4 h-4 text-warning" />
+                        <span>Knowledge Check & Assessment ({quizzes.length} Questions)</span>
+                      </h2>
+                    </div>
+
+                    <div className="space-y-6">
+                      {quizzes.map((q, qIndex) => {
+                        const selected = selectedAnswers[q.id];
+                        const isChecked = checkedQuizzes[q.id];
+                        const isCorrect = Boolean(quizResults[q.id]?.is_correct);
+                        const options = Array.isArray(q.options) ? q.options : [];
+
+                        return (
+                          <div
+                            key={q.id}
+                            className="p-5 rounded-xl border border-border bg-muted/20 space-y-4"
                           >
-                            {verifyingQuizId === q.id ? "VERIFYING ANSWER…" : "Check Answer"}
-                          </button>
+                            <h4 className="font-semibold text-sm sm:text-base text-foreground flex items-start gap-2">
+                              <span className="font-mono text-xs text-muted-foreground pt-0.5">
+                                Q{qIndex + 1}.
+                              </span>
+                              <span>{q.question}</span>
+                            </h4>
 
-                          {isChecked &&
-                            (() => {
-                              const serverResult = quizResults[q.id];
-                              const correct = serverResult?.is_correct ?? false;
-                              return (
-                                <span
-                                  className={`text-xs font-mono font-semibold ${correct ? "text-success" : "text-destructive"
-                                    }`}
-                                >
-                                  {correct ? "Correct! +10 XP" : "Incorrect. Try again."}
-                                </span>
-                              );
-                            })()}
-                        </div>
+                            <div className="space-y-2">
+                              {options.map((opt, oIndex) => {
+                                const isThisSelected = selected === oIndex;
+                                let optionStyle =
+                                  "border-border bg-card hover:border-primary/50 text-foreground";
 
-                        {isChecked &&
-                          (() => {
-                            const serverResult = quizResults[q.id];
-                            const explanation = serverResult?.explanation;
-                            return explanation ? (
-                              <div className="p-3 rounded-md bg-muted text-xs text-muted-foreground leading-relaxed border-l-2 border-primary">
-                                <span className="font-semibold text-foreground">Explanation: </span>
-                                {explanation}
-                              </div>
-                            ) : null;
-                          })()}
-                      </div>
-                    );
-                  })}
+                                if (isChecked) {
+                                  if (isThisSelected && isCorrect) {
+                                    optionStyle =
+                                      "border-success bg-success/10 text-success font-medium";
+                                  } else if (isThisSelected && !isCorrect) {
+                                    optionStyle =
+                                      "border-destructive bg-destructive/10 text-destructive";
+                                  }
+                                } else if (isThisSelected) {
+                                  optionStyle = "border-primary bg-primary/10 text-primary font-medium";
+                                }
+
+                                return (
+                                  <button
+                                    key={oIndex}
+                                    onClick={() => {
+                                      setSelectedAnswers((prev) => ({ ...prev, [q.id]: oIndex }));
+                                      setCheckedQuizzes((prev) => ({ ...prev, [q.id]: false }));
+                                    }}
+                                    className={`w-full text-left p-3 min-h-[48px] rounded-lg border text-xs sm:text-sm flex items-center justify-between transition-all ${optionStyle}`}
+                                  >
+                                    <span>{String(opt)}</span>
+                                    {isChecked && isThisSelected && isCorrect && (
+                                      <Check className="w-4 h-4 text-success shrink-0" />
+                                    )}
+                                    {isChecked && isThisSelected && !isCorrect && (
+                                      <X className="w-4 h-4 text-destructive shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2">
+                              <button
+                                disabled={selected === undefined || verifyingQuizId === q.id}
+                                onClick={() => handleCheckQuiz(q.id, currentModule.id)}
+                                className="px-4 min-h-[48px] rounded-md text-xs font-mono bg-primary text-primary-foreground font-semibold disabled:opacity-40"
+                              >
+                                {verifyingQuizId === q.id ? "VERIFYING ANSWER…" : "Check Answer"}
+                              </button>
+
+                              {isChecked &&
+                                (() => {
+                                  const serverResult = quizResults[q.id];
+                                  const correct = serverResult?.is_correct ?? false;
+                                  return (
+                                    <span
+                                      className={`text-xs font-mono font-semibold ${correct ? "text-success" : "text-destructive"
+                                        }`}
+                                    >
+                                      {correct ? "Correct! +10 XP" : "Incorrect. Try again."}
+                                    </span>
+                                  );
+                                })()}
+                            </div>
+
+                            {isChecked &&
+                              (() => {
+                                const serverResult = quizResults[q.id];
+                                const explanation = serverResult?.explanation;
+                                return explanation ? (
+                                  <div className="p-3 rounded-md bg-muted text-xs text-muted-foreground leading-relaxed border-l-2 border-primary">
+                                    <span className="font-semibold text-foreground">Explanation: </span>
+                                    {explanation}
+                                  </div>
+                                ) : null;
+                              })()}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+
+            {/* Step 4: Practical IVVAB Lab Integration (Cybersecurity Modules Only — AI uses inline Run in IVVAB LABS per script) */}
+            {!isAcademyCourse && (
+              <section className="nv-card /5 /5 p-6 sm:p-8 space-y-4 shadow-xs border-primary/40">
+                <div className="flex items-center gap-2 pb-2">
+                  <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground font-semibold">
+                    STEP 4
+                  </span>
+                  <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
+                    <Terminal className="w-4 h-4 text-primary" />
+                    <span>Hands-on IVVAB LABS Workbench</span>
+                  </h2>
+                </div>
+
+                <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
+                  Apply what you've learned inside an isolated Linux sandbox container with live
+                  network capture artifacts and automated task verification.
+                </p>
+
+                <div className="pt-2 flex flex-wrap gap-3">
+                  <Link
+                    to="/cyber-range/lab/$slug"
+                    params={{
+                      slug:
+                        (currentModule?.practice_labs && currentModule.practice_labs[0]) ||
+                        "linux-ssh-brute-force-investigation",
+                    }}
+                    className="inline-flex items-center gap-2 px-5 min-h-[48px] rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition-colors shadow-xs"
+                  >
+                    <Terminal className="w-4 h-4" />
+                    <span>
+                      Launch Dedicated Lab:{" "}
+                      {(
+                        (currentModule?.practice_labs && currentModule.practice_labs[0]) ||
+                        "linux-ssh-brute-force-investigation"
+                      )
+                        .split("-")
+                        .map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
+                        .join(" ")}
+                    </span>
+                  </Link>
+                  <Link
+                    to="/cyber-range/labs"
+                    className="inline-flex items-center gap-2 px-4 min-h-[48px] rounded-lg border border-border bg-card text-foreground font-semibold text-xs hover:bg-muted transition-colors shadow-xs"
+                  >
+                    <span>Browse All IVVAB Labs</span>
+                  </Link>
                 </div>
               </section>
             )}
-
-            {/* Step 4: Practical Cyber Lab Integration */}
-            <section className="nv-card /5 /5 p-6 sm:p-8 space-y-4 shadow-xs border-primary/40">
-              <div className="flex items-center gap-2 pb-2">
-                <span className="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground font-semibold">
-                  STEP 4
-                </span>
-                <h2 className="font-display font-bold text-lg text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-primary" />
-                  <span>Hands-on IVVAB LABS Workbench</span>
-                </h2>
-              </div>
-
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                Apply what you've learned inside an isolated Linux sandbox container with live
-                network capture artifacts and automated task verification.
-              </p>
-
-              <div className="pt-2 flex flex-wrap gap-3">
-                <Link
-                  to="/cyber-range/lab/$slug"
-                  params={{
-                    slug:
-                      (currentModule?.practice_labs && currentModule.practice_labs[0]) ||
-                      "linux-ssh-brute-force-investigation",
-                  }}
-                  className="inline-flex items-center gap-2 px-5 min-h-[48px] rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition-colors shadow-xs"
-                >
-                  <Terminal className="w-4 h-4" />
-                  <span>
-                    Launch Dedicated Lab:{" "}
-                    {(
-                      (currentModule?.practice_labs && currentModule.practice_labs[0]) ||
-                      "linux-ssh-brute-force-investigation"
-                    )
-                      .split("-")
-                      .map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
-                      .join(" ")}
-                  </span>
-                </Link>
-                <Link
-                  to="/cyber-range/labs"
-                  className="inline-flex items-center gap-2 px-4 min-h-[48px] rounded-lg border border-border bg-card text-foreground font-semibold text-xs hover:bg-muted transition-colors shadow-xs"
-                >
-                  <span>Browse All Cyber Labs</span>
-                </Link>
-              </div>
-            </section>
 
             {/* Authoritative Sources & Citations */}
             <AuthoritativeSources sources={lessonSources} />
@@ -1148,7 +1405,31 @@ function ModuleLearningPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {isAcademyCourse &&
+                  activeAcademyLesson &&
+                  (() => {
+                    const idxInMod = academyLessonsInModule.findIndex(
+                      (l) => l.id === activeAcademyLesson.id,
+                    );
+                    const nextLessonInMod =
+                      idxInMod >= 0 && idxInMod + 1 < academyLessonsInModule.length
+                        ? academyLessonsInModule[idxInMod + 1]
+                        : null;
+                    if (!nextLessonInMod) return null;
+                    return (
+                      <Link
+                        to="/learn/$slug/$moduleSlug"
+                        params={{ slug: course.slug, moduleSlug: currentModule.slug }}
+                        search={{ lesson: nextLessonInMod.slug }}
+                        className="inline-flex items-center gap-2 px-5 min-h-[48px] rounded-xl border border-[#1E3A5F] text-[#1E3A5F] dark:text-primary dark:border-primary font-semibold text-sm hover:bg-[#EFF6FF] dark:hover:bg-primary/10 transition-colors"
+                      >
+                        <span>Next Lesson: {nextLessonInMod.title}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    );
+                  })()}
+
                 <button
                   onClick={handleMarkComplete}
                   disabled={completing}

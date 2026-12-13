@@ -1,5 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { AVAILABLE_COURSES, LOCKED_COURSES } from "@/data/courses-curriculum";
+import {
+  hasAllCourseAccessFromSignals,
+  isRestrictedAgenticAccess,
+} from "@/backend/policies/access-control.policy";
 
 export const APPROVED_BEGINNER_COURSE_SLUGS = [
  "cybersecurity-foundations",
@@ -20,6 +24,9 @@ export type UserRoleLike = {
  isAdmin?: boolean;
  role?: string | null;
  id?: string | null;
+ email?: string | null;
+ hasAllCourseAccess?: boolean;
+ allowedCourseSlugs?: string[];
 };
 
 const ADMIN_ROLE_TOKENS = new Set(["admin", "super_admin", "owner", "staff"]);
@@ -31,13 +38,56 @@ const LOCKED_SLUG_SET = new Set<string>(LOCKED_COURSES.map((c) => c.slug));
 function normalizeRole(user: UserRoleLike | undefined | null): {
  isAdmin: boolean;
  isAuthed: boolean;
+ hasAllCourseAccess: boolean;
 } {
- if (!user) return { isAdmin: false, isAuthed: false };
+ if (!user) return { isAdmin: false, isAuthed: false, hasAllCourseAccess: false };
  const isAdmin =
  !!user.isAdmin ||
  (typeof user.role === "string" && ADMIN_ROLE_TOKENS.has(user.role.toLowerCase()));
  const isAuthed = !!user.id;
- return { isAdmin, isAuthed };
+ return { isAdmin, isAuthed, hasAllCourseAccess: Boolean(user.hasAllCourseAccess) };
+}
+
+async function resolveServerBackedCourseGrant(
+ userId?: string | null,
+ slug?: string,
+): Promise<boolean> {
+ if (!userId) return false;
+ try {
+ const { data: sessionRes } = await supabase.auth.getSession();
+ const sessionUser = sessionRes.session?.user;
+ if (
+ sessionUser &&
+ hasAllCourseAccessFromSignals({
+  appMetadata: (sessionUser.app_metadata ?? {}) as Record<string, unknown>,
+ })
+ ) {
+ return true;
+ }
+ const { data: roleRows } = await supabase
+ .from("user_roles")
+ .select("role")
+ .eq("user_id", userId);
+ if (
+ hasAllCourseAccessFromSignals({
+  roles: (roleRows ?? []).map((r) => r.role),
+ })
+ ) {
+ return true;
+ }
+ const { data: grantRow } = await supabase
+ .from("user_course_access")
+ .select("grant_all_courses, allowed_course_slugs")
+ .eq("user_id", userId)
+ .maybeSingle();
+ if (grantRow?.grant_all_courses) return true;
+ if (slug && Array.isArray(grantRow?.allowed_course_slugs) && grantRow.allowed_course_slugs.includes(slug)) {
+ return true;
+ }
+ } catch {
+ // Non-fatal
+ }
+ return false;
 }
 
 function resultFromDbStatus(dbStatus: unknown): CourseAccessResult {
@@ -107,7 +157,15 @@ export async function isCourseAccessible(
  opts?: { user?: UserRoleLike | null; requireAuth?: boolean },
 ): Promise<CourseAccessResult> {
  const { user, requireAuth = false } = opts ?? {};
- const { isAdmin, isAuthed } = normalizeRole(user);
+ const { isAdmin, isAuthed, hasAllCourseAccess } = normalizeRole(user);
+
+ if (isRestrictedAgenticAccess(slug, user?.email)) {
+ return {
+ ok: false,
+ reason: "admin_only",
+ message: "You do not have access to this course.",
+ };
+ }
 
  if (!slug) {
  return {
@@ -125,7 +183,11 @@ export async function isCourseAccessible(
  };
  }
 
- if (isAdmin) {
+ if (isAdmin || hasAllCourseAccess || (user?.allowedCourseSlugs ?? []).includes(slug)) {
+ return { ok: true };
+ }
+
+ if (isAuthed && (await resolveServerBackedCourseGrant(user?.id, slug))) {
  return { ok: true };
  }
 
@@ -176,10 +238,11 @@ export async function getAccessibleCourseSlugs(opts?: {
  user?: UserRoleLike | null;
 }): Promise<Set<string>> {
  const { user } = opts ?? {};
- const { isAdmin } = normalizeRole(user);
+ const { isAdmin, hasAllCourseAccess } = normalizeRole(user);
+ const fullAccess = isAdmin || hasAllCourseAccess;
  const result = new Set<string>();
 
- if (isAdmin) {
+ if (fullAccess) {
  for (const c of AVAILABLE_COURSES) result.add(c.slug);
  for (const c of LOCKED_COURSES) result.add(c.slug);
  }
@@ -189,7 +252,7 @@ export async function getAccessibleCourseSlugs(opts?: {
  if (data) {
  for (const row of data) {
  const s = (row.status || "").trim().toLowerCase();
- if (isAdmin || s === "published" || s === "public" || s === "live") {
+ if (fullAccess || s === "published" || s === "public" || s === "live") {
  result.add(row.slug);
  }
  }

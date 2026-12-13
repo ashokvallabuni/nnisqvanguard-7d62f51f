@@ -2,14 +2,93 @@ import type { TypedSupabaseClient } from "../clients/supabase.server";
 import { getAdminSupabaseOrNull, getServerDbClient } from "../clients/supabase.server";
 import { findCourseBySlug } from "../repositories/course.repository";
 import {
+  markAcademyLessonCompleted,
   markAcademyModuleLessonsCompleted,
   markLegacyModuleCompleted,
+  verifyAcademyLessonQuizzesPassed,
   verifyAcademyModuleQuizzesPassed,
   verifyLegacyModuleQuizzesPassed,
 } from "../repositories/progress.repository";
 import { evaluateAndIssueCertificateService } from "./certificate-lifecycle.service";
-import type { CompleteModuleInput } from "@/shared/schemas/assessment.schema";
+import type { CompleteLessonInput, CompleteModuleInput } from "@/shared/schemas/assessment.schema";
 import type { ModuleCompletionResult } from "@/shared/contracts/api.contracts";
+
+/**
+ * Authoritative server-side per-lesson completion service for AI Academy courses.
+ * Unlocks `academy_learning_progress` ONLY after verified passing quiz attempts.
+ */
+export async function completeAcademyLessonService(params: {
+  userId: string;
+  userSupabase: TypedSupabaseClient;
+  input: CompleteLessonInput;
+}): Promise<ModuleCompletionResult> {
+  const { userId, userSupabase, input } = params;
+  const adminDb = await getAdminSupabaseOrNull();
+  const { db } = await getServerDbClient(userSupabase);
+
+  const resolvedCourse = await findCourseBySlug(db, input.courseSlug);
+  if (!resolvedCourse || resolvedCourse.division !== "ai") {
+    return {
+      error: "COURSE_NOT_FOUND",
+      completed: false,
+      message: "Academy course not found.",
+    };
+  }
+
+  const { data: lessonRow } = await db
+    .from("academy_lessons")
+    .select("id, slug, module_id")
+    .eq("id", input.lessonId)
+    .eq("module_id", input.moduleId)
+    .maybeSingle();
+
+  if (!lessonRow) {
+    return {
+      error: "LESSON_NOT_FOUND",
+      completed: false,
+      message: "Lesson not found inside this module.",
+    };
+  }
+
+  const quizGate = await verifyAcademyLessonQuizzesPassed({
+    db,
+    userId,
+    moduleId: input.moduleId,
+    lessonSlug: lessonRow.slug,
+  });
+
+  if (!quizGate.ok) {
+    return {
+      error: "QUIZ_REQUIRED",
+      completed: false,
+      message: "Pass the lesson mastery check questions before marking this lesson complete.",
+    };
+  }
+
+  await markAcademyLessonCompleted({
+    db: userSupabase,
+    userId,
+    courseId: resolvedCourse.id,
+    lessonId: lessonRow.id,
+  });
+
+  let certificateNumber: string | null = null;
+  if (adminDb) {
+    try {
+      const certRes = await evaluateAndIssueCertificateService({
+        userId,
+        courseSlug: input.courseSlug,
+      });
+      if (certRes?.certificateNumber) {
+        certificateNumber = certRes.certificateNumber;
+      }
+    } catch (certErr) {
+      console.warn("[course-progress.service] Academy lesson auto-certificate warning:", certErr);
+    }
+  }
+
+  return { completed: true, awardedBadges: [], certificateNumber };
+}
 
 /**
  * Authoritative server-side module completion service.

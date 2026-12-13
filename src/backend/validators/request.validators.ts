@@ -1,6 +1,7 @@
 export {
   quizSubmitInputSchema,
   completeModuleInputSchema,
+  completeLessonInputSchema,
 } from "@/shared/schemas/assessment.schema";
 
 export {
